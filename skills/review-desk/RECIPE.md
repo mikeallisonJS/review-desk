@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-11-27** (see `CHANGELOG.md`)
+Recipe version: **2026-11-30** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -81,6 +81,7 @@ Ask the owner these before building. The working setup's answer is in brackets.
 | Page access | Behind an identity-aware proxy that sets a user header (Tailscale Serve, Cloudflare Access, oauth2-proxy) [Tailscale Serve], or bound to localhost. |
 | Merge defaults | Use GitHub's `viewerDefaultMergeMethod` and only the methods the repo allows [this]. |
 | Agents on the page (C6) | On or off [on]. |
+| Agents that open PRs (C1) | Which coding agents open PRs under your account, and each one's branch prefix, for the *Opened by* filter [one, by its prefix]. |
 
 ## 3. Architecture
 
@@ -459,8 +460,11 @@ Show each group as one card, named by the parent issue, collapsible to a one-lin
 - **Tabs**: *All* (the default on each load), *Needs you*, *Yours*, *With the reviewer*, *Waiting on the author*,
   *Approved*, *Done*, each with its count. The counts in the top line open their tab, and `#section` links open
   on their tab.
-- **Filters**: organization and repository (narrowing everything, including the top line), person, and sort (most
-  urgent, newest, oldest, last pushed, smallest, largest, by repo). Remember them in `localStorage` (wrapped in
+- **Filters**: organization and repository (narrowing everything, including the top line), person, *Opened by*, and
+  sort (most urgent, newest, oldest, last pushed, smallest, largest, by repo). *Opened by* splits PRs a coding agent
+  opened from the rest, which matters once an agent opens most of your PRs. Agents that push under your account are
+  known by their branch prefix (ask in the interview which agents open PRs and their prefixes); show the filter only
+  when one of them has a PR open. Remember them in `localStorage` (wrapped in
   try/catch).
 - **Plain text only.** Every PR title, review text and name is set as text, never as HTML. Escape `<` in the inlined
   JSON.

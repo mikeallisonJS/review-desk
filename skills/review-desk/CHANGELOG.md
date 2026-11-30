@@ -4,6 +4,11 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-11-30
+
+- **Opened by (6, C1 Filters).** A filter for PRs a coding agent opened under your account, or the rest, known by the
+  agent's branch prefix. Ask which agents open PRs, and their prefixes.
+
 ## 2026-11-27
 
 - **A failed search for your PRs keeps the last list (8, GitHub gotchas).** B1's search gets a cut-short reply now
