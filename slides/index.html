@@ -18,9 +18,9 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--body); overflow: hidden; }
 a { color: var(--need); }
-.deck { position: fixed; inset: 0; display: grid; place-items: center; }
-.stage { width: 1600px; height: 900px; position: relative; transform-origin: center; flex: none; }
-.slide { position: absolute; inset: 0; padding: 88px 104px 96px; display: none; flex-direction: column; gap: 28px; }
+.deck { position: fixed; inset: 0 0 40px; overflow: hidden; }
+.stage { width: 1600px; height: 900px; position: absolute; left: 50%; top: 50%; transform-origin: center; transform: translate(-50%, -50%); }
+.slide { position: absolute; inset: 0; padding: 80px 104px; display: none; flex-direction: column; justify-content: center; gap: 28px; }
 .slide.on { display: flex; }
 @media (prefers-reduced-motion: no-preference) { .slide.on { animation: in .35s ease-out; } }
 @keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -60,10 +60,10 @@ code { font-family: var(--mono); font-size: .9em; color: var(--ink); }
 .under { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 8px; }
 .cmd { font: 500 34px/1.3 var(--mono); background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 26px 32px; color: var(--ink); }
 .ask { font-size: 30px; color: var(--ink); border-left: 6px solid var(--need); padding: 6px 0 6px 26px; }
-.links { display: flex; gap: 20px; flex-wrap: wrap; margin-top: auto; }
+.links { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; }
 .btn { font: 600 26px/1 var(--body); text-decoration: none; padding: 20px 28px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink); background: var(--surface); }
 .btn.go { background: var(--need); color: var(--need-ink); border-color: var(--need); }
-.title { justify-content: center; gap: 36px; }
+.title { gap: 36px; }
 .title .lede { max-width: 1100px; }
 .foot { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; font: 500 14px/1 var(--body); color: var(--ink-3); pointer-events: none; }
 .foot button { pointer-events: auto; font: inherit; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; cursor: pointer; }
@@ -222,7 +222,7 @@ code { font-family: var(--mono); font-size: .9em; color: var(--ink); }
   var stage = document.getElementById("stage"), i = 0;
   function fit() {
     var s = Math.min(innerWidth / 1600, (innerHeight - 40) / 900);
-    stage.style.transform = "scale(" + s + ")";
+    stage.style.transform = "translate(-50%, -50%) scale(" + s + ")";
   }
   function show(n) {
     i = Math.max(0, Math.min(slides.length - 1, n));
