@@ -26,6 +26,11 @@ conflicts, failing checks, changes requested, unanswered review-bot threads, beh
 PR. Stacked PRs and multi-PR features show as one card, in merge order, and one agent can merge or fix the whole
 stack.
 
+**Your agent harness, as far as it goes.** With a harness that orchestrates (launching, messaging and listing agent
+threads, scheduled and webhook-triggered tasks, links into its app), every agent is a task there and each row opens
+its thread in one press. With a coding agent's CLI, the script drives the sessions and the page shows the command
+that resumes one. The one thing it can't do without is deny rules that keep the reviewer read-only.
+
 **Optional:** automatic first passes, where the review posts to the author, clearly labelled, before you read it,
 until nothing must be fixed. And agents on the page: an agent in your browser can drive the page, and it asks you
 before anything that acts as you.

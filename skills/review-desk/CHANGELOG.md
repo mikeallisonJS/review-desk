@@ -4,6 +4,14 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-01
+
+- **The harness (3, The harness; 2; C1).** What Review Desk asks of an agent harness, as a table: each capability,
+  what uses it, and the fallback without it. An orchestrating harness runs every agent as a task and the page links
+  into each thread; a session CLI is driven by the script; with neither, stage 1 still works. Thread links are
+  built from a template fixed at build time and checked before they show. The interview asks which harness and
+  fills in the table.
+
 ## 2026-11-30
 
 - **Opened by (6, C1 Filters).** A filter for PRs a coding agent opened under your account, or the rest, known by the

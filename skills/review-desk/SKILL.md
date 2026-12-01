@@ -23,9 +23,10 @@ version it was built from.
 Ask the questions in the recipe's section 2, a few at a time, with the working setup's answer as the default. Also
 ask:
 
-- Which agent harness runs the agents, and whether it has scheduled tasks, webhooks, thread launch and listing, and
-  per-workspace permission files. Map each agent in the recipe's section 3 to something the harness can do. If one
-  can't be done (no webhooks, say), offer the fallback the recipe names, or a timer.
+- Which agent harness runs the agents. Find out what it can do from the harness itself (its tools, SDK, CLI help or
+  docs), not from memory, and fill in the capability table in the recipe's section 3, *The harness*. Use every
+  capability it has, and the table's fallback for each one it lacks. If it can't enforce the reviewer's deny rules,
+  stop there.
 - Where the script should live and what language. The recipe's working setup is one Python file with no
   dependencies beyond `gh` and `git`. Match what the user maintains.
 - Which machine runs it, and how the page is reached (an identity-aware proxy, or localhost).

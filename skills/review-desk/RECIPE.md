@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-11-30** (see `CHANGELOG.md`)
+Recipe version: **2026-12-01** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -81,6 +81,7 @@ Ask the owner these before building. The working setup's answer is in brackets.
 | Page access | Behind an identity-aware proxy that sets a user header (Tailscale Serve, Cloudflare Access, oauth2-proxy) [Tailscale Serve], or bound to localhost. |
 | Merge defaults | Use GitHub's `viewerDefaultMergeMethod` and only the methods the repo allows [this]. |
 | Agents on the page (C6) | On or off [on]. |
+| Agent harness (3, *The harness*) | Which harness runs the agents, and which of its capabilities your build uses [T3 Code: all of them]. |
 | Agents that open PRs (C1) | Which coding agents open PRs under your account, and each one's branch prefix, for the *Opened by* filter [one, by its prefix]. |
 
 ## 3. Architecture
@@ -137,6 +138,48 @@ Agents:
 
 Prompt templates for all four are in `templates/`. Keep every agent prompt short and mechanical, with explicit
 "never" rules. Each one reads some untrusted words, so the less judgment it exercises the better.
+
+### The harness
+
+Every agent above runs in your agent harness, and the page links into it. Harnesses differ most in what they let
+another program do, so find out before building, and use the most yours offers.
+
+What Review Desk asks of a harness, what uses it, and what to do without it:
+
+| Capability | Used for | Without it |
+|---|---|---|
+| Deny rules per workspace (no shell, no writes, no web, no posting) | The reviewer (invariant 1) | **Stop.** A reviewer that is only asked nicely isn't locked down. |
+| Start a session with a prompt in a chosen workspace | Reviewer threads (A4), fix and merge threads (B6, B8) | Required in some form. A CLI's headless mode counts: the script runs it as a subprocess. |
+| Send a message to an existing session | Re-reviews in the same thread (A4), your calls (A9), more changes (B6) | Resume the session from the CLI by its id, or start a new one with the earlier report attached |
+| List sessions and the PRs each one opened, on every machine it reaches | Finding the thread that opened your PR (B6) | Record a branch-to-session map whenever your own agents open PRs; failing that, a new thread in the repo |
+| Scheduled tasks | The watcher (30 min) | A system timer that runs the watcher's prompt headless |
+| Tasks started by a webhook | *Check now* (A12), the chat relay (A11), the fix dispatcher (B6) | The server starts the same headless run itself, one at a time |
+| A link that opens a session (an app deep link, a web URL, or both) | *Open in \<harness\>* on each review, *Open fix thread*, a stack's thread (C1) | Show the session id and the command that resumes it, with a *Copy* button |
+| New sessions in a git worktree | Fix threads that push to the PR's branch | The script adds the worktree and starts the session in it |
+| Hide or snooze a session | Keeping reviewer threads out of the sidebar (A4) | A workspace or project used only for reviews |
+
+Find out what yours can do from the harness itself (its MCP tools or SDK, its CLI's `--help`, its docs), not from
+memory, and record it in `REVIEW-DESK.md` as this table with a column for yours. Most harnesses fit one of three
+shapes:
+
+- **An orchestrating harness** [the working setup: T3 Code] has tools to launch, message and list threads across
+  projects and machines, scheduled and webhook-triggered tasks, and links into its app and web UI. Use all of it:
+  the four agents are tasks in the harness, and the page links straight to every thread.
+- **A session CLI**, a coding agent's command line with a headless mode, session ids, resume and a permission file.
+  The script runs everything: the timer starts the watcher, the server starts the relay and the dispatcher, and the
+  page shows a resume command where the links would go.
+- **Neither.** Stage 1 still works, with the watcher run by hand and the page read-only, and *Send changes* copies
+  its text for you to paste.
+
+Whatever the harness:
+
+- **Thread links are built, never passed through.** The page builds each link from a template fixed at build time
+  (the harness's scheme or host, then the ids) and checks it against that template before showing it, because the
+  ids come from state the agents wrote. A link that doesn't match isn't shown.
+- **The full-access agents use the harness's tools, never its text.** Thread ids, SHAs and paths move between the
+  script and the harness. PR text never goes through them (invariant 4).
+- **A harness that reaches several machines** lets the dispatcher search all of them for the thread that opened a
+  PR, but new threads start only on the machine named in the interview.
 
 ## 4. Part A: reviews people ask you for
 
@@ -469,7 +512,8 @@ Show each group as one card, named by the parent issue, collapsible to a one-lin
 - **Plain text only.** Every PR title, review text and name is set as text, never as HTML. Escape `<` in the inlined
   JSON.
 - A row: status pip and label, title link, meta (repo #n, size, stacked on, GitHub stack position), the reasons,
-  running CI, the verdict and counts, then the buttons. On phones, the buttons wrap under the text with no
+  running CI, the verdict and counts, then the buttons, including *Open in \<harness\>* for the thread behind it
+  (section 3, *The harness*): a review's reviewer thread, a PR's fix thread, a stack's merge or fix thread. On phones, the buttons wrap under the text with no
   horizontal scroll.
 - **Loading states** on every button that waits on GitHub (spinner, `aria-busy`), and an optimistic status
   (*Merging…*, *Changes sent*) that holds until the data catches up, with a few quick refreshes after an action.
