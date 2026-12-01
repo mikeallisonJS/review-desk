@@ -1522,13 +1522,7 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
     var y = yours(r);
     if (y) body.append(y);
     var a = actions(r, true);
-    if (a) {
-      var gh = githubUrl(r.url);
-      if (gh) {
-        a.append(uiButton("GitHub", "plain", null, { href: gh, target: "_blank", name: "Open " + r.repo + " #" + r.n + " on GitHub" }));
-      }
-      body.append(a);
-    }
+    if (a) body.append(a);
     var p = post(r);
     if (p) body.append(p);
     var rp = reportPanel(r);
