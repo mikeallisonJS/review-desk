@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Desk</title>
+<meta name="description" content="A short walk through Review Desk: agents prepare every review, fix and merge, and nothing goes out under your name until you say so.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root {
+  --bg: #0b0f14; --surface: #161c24; --ink: #e8edf3; --ink-2: #aab5c2; --ink-3: #8b97a6; --rule: #28313c;
+  --need: #8fa9ff; --need-ink: #0b1330; --need-soft: #1b2547; --flight: #5cc3d6; --stuck: #e5a84a; --ok: #6fcf8a; --stop: #ff7b72;
+  --display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--body); overflow: hidden; }
+a { color: var(--need); }
+.deck { position: fixed; inset: 0; display: grid; place-items: center; }
+.stage { width: 1600px; height: 900px; position: relative; transform-origin: center; flex: none; }
+.slide { position: absolute; inset: 0; padding: 88px 104px 96px; display: none; flex-direction: column; gap: 28px; }
+.slide.on { display: flex; }
+@media (prefers-reduced-motion: no-preference) { .slide.on { animation: in .35s ease-out; } }
+@keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.kicker { font: 600 18px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 12px; }
+.kicker i { width: 14px; height: 14px; display: inline-block; background: var(--need); }
+h1, h2 { font-family: var(--display); font-weight: 700; margin: 0; letter-spacing: -0.015em; text-wrap: balance; }
+h1 { font-size: 136px; line-height: .95; color: var(--need); }
+h2 { font-size: 58px; line-height: 1.05; }
+p, li { font-size: 28px; line-height: 1.4; color: var(--ink-2); margin: 0; text-wrap: pretty; }
+p b, li b { color: var(--ink); font-weight: 600; }
+ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; }
+li { padding-left: 34px; position: relative; }
+li::before { content: ""; position: absolute; left: 4px; top: 15px; width: 12px; height: 12px; background: var(--need); }
+li.ok::before { background: var(--ok); border-radius: 50%; }
+li.stuck::before { background: var(--stuck); transform: rotate(45deg) scale(.85); }
+li.flight::before { background: none; border: 3px solid var(--flight); border-radius: 50%; }
+code { font-family: var(--mono); font-size: .9em; color: var(--ink); }
+.lede { font-size: 38px; line-height: 1.3; color: var(--ink); max-width: 1180px; }
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: 520px 1fr; gap: 64px; align-items: start; }
+.split.wide { grid-template-columns: 440px 1fr; }
+.shot { min-height: 0; height: 100%; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.shot.fit { height: auto; max-height: 100%; }
+.shot.fit img { height: auto; max-height: 690px; object-fit: contain; object-position: top center; }
+.full { flex: 1; min-height: 0; }
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 12px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-top: 6px solid var(--need); border-radius: 10px; padding: 28px 30px; display: grid; gap: 12px; align-content: start; }
+.card h3 { font: 700 32px/1.15 var(--display); margin: 0; }
+.card.ok { border-top-color: var(--ok); } .card.flight { border-top-color: var(--flight); }
+.flow { display: grid; grid-template-columns: 1fr 64px 1fr 64px 1fr 64px 1fr; align-items: center; margin-top: 24px; }
+.box { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 22px 24px; min-height: 200px; display: grid; gap: 10px; align-content: start; }
+.box h3 { font: 700 28px/1.1 var(--display); margin: 0; }
+.box p { font-size: 22px; }
+.box.you { border-color: var(--need); background: var(--need-soft); }
+.arrow { height: 3px; background: var(--ink-3); position: relative; margin: 0 10px; }
+.arrow::after { content: ""; position: absolute; right: -2px; top: -7px; border: 8px solid transparent; border-left: 12px solid var(--ink-3); border-right: 0; }
+.under { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 8px; }
+.cmd { font: 500 34px/1.3 var(--mono); background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 26px 32px; color: var(--ink); }
+.ask { font-size: 30px; color: var(--ink); border-left: 6px solid var(--need); padding: 6px 0 6px 26px; }
+.links { display: flex; gap: 20px; flex-wrap: wrap; margin-top: auto; }
+.btn { font: 600 26px/1 var(--body); text-decoration: none; padding: 20px 28px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink); background: var(--surface); }
+.btn.go { background: var(--need); color: var(--need-ink); border-color: var(--need); }
+.title { justify-content: center; gap: 36px; }
+.title .lede { max-width: 1100px; }
+.foot { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; font: 500 14px/1 var(--body); color: var(--ink-3); pointer-events: none; }
+.foot button { pointer-events: auto; font: inherit; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+.foot button:hover { color: var(--ink); border-color: var(--ink-3); }
+.foot .nav { display: flex; gap: 8px; align-items: center; }
+.bar { position: fixed; left: 0; top: 0; height: 3px; background: var(--need); transition: width .25s; }
+@media print {
+  html, body { overflow: visible; height: auto; }
+  .deck { position: static; display: block; }
+  .stage { transform: none !important; height: auto; width: 1600px; }
+  .slide { position: relative; display: flex; height: 900px; page-break-after: always; }
+  .foot, .bar { display: none; }
+  @page { size: 1600px 900px; margin: 0; }
+}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<main class="deck" id="deck">
+  <div class="stage" id="stage">
+
+    <section class="slide title" aria-label="Review Desk">
+      <div class="kicker"><i></i>Review Desk</div>
+      <h1>Your pull requests,<br>with the agents doing<br>the legwork.</h1>
+      <p class="lede">Agents prepare every review, fix and merge. Nothing goes out under your name until you say so.</p>
+    </section>
+
+    <section class="slide" aria-label="What it takes off your plate">
+      <div class="kicker"><i></i>The problem</div>
+      <h2>Three streams of work, all waiting on one person.</h2>
+      <div class="cols">
+        <div class="card"><h3>Reviews people ask you for</h3><p>On GitHub or in a chat DM. Each one means reading the whole PR before you can say anything useful.</p></div>
+        <div class="card ok"><h3>Your own pull requests</h3><p>Some ready, some behind, some with conflicts or bot comments. Finding out which means opening every one.</p></div>
+        <div class="card flight"><h3>PRs your agents open</h3><p>More work arrives than you can follow by hand, and each PR still needs someone to watch it through.</p></div>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="One page">
+      <div class="kicker"><i></i>One page</div>
+      <h2>Everything sorted by whose move it is.</h2>
+      <div class="shot full"><img src="overview.png" alt="The Review Desk page: a count of what needs you, review cards with verdicts, tabs for each lane, and filters by organization, repository, opener and person"></div>
+    </section>
+
+    <section class="slide" aria-label="The reviewer">
+      <div class="kicker"><i></i>Reviews you're asked for</div>
+      <div class="split">
+        <div style="display:grid;gap:28px">
+          <h2>A reviewer that reads everything and can touch nothing.</h2>
+          <ul>
+            <li>Starts when the PR is ready: CI green, no conflicts, not a draft.</li>
+            <li>Drafts a <b>verdict</b>, what <b>must</b> and <b>should</b> be fixed, and the <b>calls only you can make</b>.</li>
+            <li>Answer its questions and it rewrites the review around your calls.</li>
+            <li>Post the review and a short chat reply <b>as you</b>, one press each.</li>
+          </ul>
+        </div>
+        <div class="shot"><img src="decide.png" alt="A review card: Approve once fixed, one must fix, two should fix, and two questions for you with the reviewer's recommendation"></div>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Your own pull requests">
+      <div class="kicker"><i></i>Your own pull requests</div>
+      <div class="split wide">
+        <div style="display:grid;gap:28px">
+          <h2>Each PR says what it needs, and the button does it.</h2>
+          <ul>
+            <li class="ok">Ready: <b>Squash and merge</b>.</li>
+            <li class="stuck">Behind or conflicting: <b>Update branch</b>, <b>Resolve conflicts</b>.</li>
+            <li class="stuck">Failing checks, review comments: <b>Send changes</b> to the agent that opened it.</li>
+            <li class="flight">In progress: CI, fixes and re-reviews show live.</li>
+          </ul>
+        </div>
+        <div class="shot fit"><img src="own.png" alt="Rows of your own pull requests: needs changes with the reason and the next step on the main button, then in progress rows"></div>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Stacks and features">
+      <div class="kicker"><i></i>Stacks and features</div>
+      <div class="split wide">
+        <div style="display:grid;gap:28px">
+          <h2>Related PRs show as one card, in merge order.</h2>
+          <ul>
+            <li>Stacked branches nest under the PR they build on.</li>
+            <li>A feature's PRs group under its issue.</li>
+            <li><b>One agent</b> merges or fixes the whole stack, bottom up, rebasing what sits above.</li>
+          </ul>
+        </div>
+        <div class="shot fit"><img src="stack.png" alt="A stack of three pull requests: the first ready to merge, the second failing a check, the third waiting to merge with the ones below it"></div>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Agents ask first">
+      <div class="kicker"><i></i>Safety</div>
+      <div class="split wide">
+        <div style="display:grid;gap:28px">
+          <h2>Agents can drive the page. They still ask you.</h2>
+          <ul>
+            <li>Every button that acts as you carries a plain statement of what it will do.</li>
+            <li>When an agent presses one, you get a dialog the agent <b>can't see or click</b>.</li>
+            <li>The reviewer runs with no shell, no writes and no posting, since everything it reads was written by someone else.</li>
+          </ul>
+        </div>
+        <div class="shot fit"><img src="allow.png" alt="A dialog over the page: An agent wants to act as you. Merges web #1310 on GitHub as you. Allow, or Don't allow"></div>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="How it runs">
+      <div class="kicker"><i></i>How it runs</div>
+      <h2>Small parts, each with one job.</h2>
+      <div class="flow">
+        <div class="box"><h3>Watcher</h3><p>Every 30 minutes, or on <b>Check now</b>: finds review requests and the state of your PRs.</p></div>
+        <div class="arrow"></div>
+        <div class="box"><h3>Reviewer</h3><p>A locked-down agent per PR. Reads the code, writes a report. Posts nothing.</p></div>
+        <div class="arrow"></div>
+        <div class="box you"><h3>You, on the page</h3><p>Read, decide, press. Every outward action is yours.</p></div>
+        <div class="arrow"></div>
+        <div class="box"><h3>GitHub &amp; chat</h3><p>Reviews, merges and replies go out as you, pinned to the commit you saw.</p></div>
+      </div>
+      <div class="under">
+        <p><b>Fix dispatcher.</b> <i>Send changes</i> goes to the agent thread that opened the PR, which pushes to the same branch.</p>
+        <p><b>First passes (optional).</b> A review with only fixes for the author can post on its own, labelled, before you read it.</p>
+      </div>
+    </section>
+
+    <section class="slide" aria-label="Build your own">
+      <div class="kicker"><i></i>Build your own</div>
+      <h2>It's a recipe, not an app. Your agent builds it for your setup.</h2>
+      <div class="cmd">npx skills add mikeallisonJS/review-desk</div>
+      <p class="ask">“Build me a Review Desk with the review-desk skill.”</p>
+      <p>It asks who may request reviews, which repos, which chat and where it runs, then builds in stages that each work on their own.</p>
+      <div class="links">
+        <a class="btn go" href="../demo/">Try the demo</a>
+        <a class="btn" href="https://github.com/mikeallisonJS/review-desk">The recipe on GitHub</a>
+      </div>
+    </section>
+
+  </div>
+</main>
+<footer class="foot">
+  <span>Review Desk</span>
+  <span class="nav"><span id="count"></span><button type="button" id="prev" aria-label="Previous slide">←</button><button type="button" id="next" aria-label="Next slide">→</button></span>
+</footer>
+<script>
+(function () {
+  var slides = [].slice.call(document.querySelectorAll(".slide"));
+  var stage = document.getElementById("stage"), i = 0;
+  function fit() {
+    var s = Math.min(innerWidth / 1600, (innerHeight - 40) / 900);
+    stage.style.transform = "scale(" + s + ")";
+  }
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function (s, k) { s.classList.toggle("on", k === i); s.setAttribute("aria-hidden", k === i ? "false" : "true"); });
+    document.getElementById("count").textContent = (i + 1) + " / " + slides.length;
+    document.getElementById("bar").style.width = ((i + 1) / slides.length * 100) + "%";
+    try { history.replaceState(null, "", "#" + (i + 1)); } catch (e) {}
+  }
+  addEventListener("resize", fit);
+  addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (["ArrowRight", "PageDown", " ", "Enter"].indexOf(e.key) >= 0) { e.preventDefault(); show(i + 1); }
+    else if (["ArrowLeft", "PageUp", "Backspace"].indexOf(e.key) >= 0) { e.preventDefault(); show(i - 1); }
+    else if (e.key === "Home") show(0);
+    else if (e.key === "End") show(slides.length - 1);
+  });
+  document.getElementById("deck").addEventListener("click", function (e) {
+    if (e.target.closest("a")) return;
+    show(e.clientX < innerWidth / 3 ? i - 1 : i + 1);
+  });
+  document.getElementById("prev").addEventListener("click", function () { show(i - 1); });
+  document.getElementById("next").addEventListener("click", function () { show(i + 1); });
+  fit();
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+})();
+</script>
+</body>
+</html>

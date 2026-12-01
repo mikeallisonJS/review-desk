@@ -1,0 +1,2387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Review Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+@layer ui-sdk; /* UI SDK's own few rules go in this layer, so every rule below wins over them */
+/* Layout: one answer on top (how many reviews wait on you), then five lanes in order of urgency. Only the lane that
+   needs him is drawn as solid tickets; with the reviewer, waiting on the author and approved are ruled rows;
+   done is folded away. */
+:root {
+  --bg: #eef1f4;
+  --surface: #fbfcfd;
+  --ink: #141a22;
+  --ink-2: #465262;
+  --ink-3: #5c6877;
+  --rule: #d3dae2;
+  --need: #1d44c9;      --need-ink: #ffffff;   --need-soft: #dfe6fb;
+  --flight: #0b6f82;
+  --stuck: #975600;
+  --back: #8792a0;
+  --v-ok: #1f7a3d;
+  --v-fix: #7d6400;
+  --v-work: #b04e08;
+  --v-stop: #b3211b;
+  --alarm: #b3211b;     --alarm-soft: #fbe4e2;
+  --font-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1217; --surface: #161c24; --ink: #e8edf3; --ink-2: #aab5c2; --ink-3: #8b97a6; --rule: #28313c;
+    --need: #8fa9ff; --need-ink: #0b1330; --need-soft: #1b2547;
+    --flight: #5cc3d6; --stuck: #e5a84a; --back: #6b7786;
+    --v-ok: #6fcf8a; --v-fix: #d9be4a; --v-work: #f09a55; --v-stop: #ff7b72;
+    --alarm: #ff7b72; --alarm-soft: #3a1a18;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1217; --surface: #161c24; --ink: #e8edf3; --ink-2: #aab5c2; --ink-3: #8b97a6; --rule: #28313c;
+  --need: #8fa9ff; --need-ink: #0b1330; --need-soft: #1b2547;
+  --flight: #5cc3d6; --stuck: #e5a84a; --back: #6b7786;
+  --v-ok: #6fcf8a; --v-fix: #d9be4a; --v-work: #f09a55; --v-stop: #ff7b72;
+  --alarm: #ff7b72; --alarm-soft: #3a1a18;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.45 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 56px;
+}
+[hidden] { display: none !important; }
+a { color: inherit; }
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, ui-radio:focus-visible, ui-checkbox:focus-visible {
+  outline: 2px solid var(--need); outline-offset: 2px; border-radius: 3px;
+}
+.sha, .ref, .size { font-family: var(--font-mono); font-size: 0.86em; }
+.wrap { max-width: 1200px; margin: 0 auto; display: grid; gap: 24px; }
+
+/* top bar: name and freshness */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.name { font: 700 15px/1 var(--font-display); letter-spacing: 0.02em; margin: 0; }
+.fresh { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); }
+.fresh .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--v-ok); flex: none; }
+.topr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
+.fresh .err { color: var(--alarm); }
+.plain {
+  font: inherit; font-size: 13px; color: var(--ink-2); background: none; border: 1px solid var(--rule);
+  border-radius: 4px; padding: 5px 10px; cursor: pointer; text-decoration: none; white-space: nowrap;
+  display: inline-flex; align-items: center; min-height: 32px;
+}
+.plain:hover { border-color: var(--ink-3); color: var(--ink); }
+.stale {
+  background: var(--alarm-soft); color: var(--alarm); border: 1px solid var(--alarm); border-radius: 4px;
+  padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+  font-weight: 500;
+}
+.stale span { color: var(--ink); font-weight: 400; display: block; font-size: 14px; }
+.stale .plain { border-color: var(--alarm); color: var(--alarm); }
+
+/* the answer */
+.hero { display: flex; align-items: center; gap: 16px; }
+.big {
+  font: 700 76px/0.85 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.03em;
+  color: var(--ink-3); min-width: 0.6em;
+}
+.hero.on .big { color: var(--need); }
+.say { font: 700 24px/1.1 var(--font-display); margin: 0 0 8px; text-wrap: balance; }
+.tally { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--ink-2); }
+.tally a { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding-block: 4px; }
+.tally a:hover { text-decoration: underline; }
+.tally b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tally .alarm, .tally .alarm b { color: var(--alarm); }
+
+/* lane marks: shape and color both carry the lane */
+.pip { width: 10px; height: 10px; flex: none; display: inline-block; }
+.pip.need { background: var(--need); }
+.pip.flight { border: 2px solid var(--flight); border-radius: 50%; }
+.pip.stuck { background: var(--stuck); transform: rotate(45deg) scale(0.82); }
+.pip.back { border: 1px solid var(--back); }
+.pip.ok { background: var(--v-ok); border-radius: 50%; }
+
+.layout { display: grid; gap: 28px; }
+.lanes { display: grid; gap: 32px; min-width: 0; align-content: start; }
+.tabs-root { display: flex; flex-direction: column; gap: 24px; min-width: 0; }  /* flex: UI SDK stacks panels in one grid cell */
+/* section tabs: All (the default) or one section */
+.tabs { display: flex; flex-wrap: wrap; gap: 0 2px; border-bottom: 1px solid var(--rule); margin-bottom: -8px; }
+.tabs button {
+  font: inherit; font-size: 14px; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent;
+  margin-bottom: -1px; padding: 8px 10px 7px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+}
+.tabs button:hover { color: var(--ink); border-bottom-color: var(--rule); }
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.tabs .c { font-variant-numeric: tabular-nums; color: var(--ink-3); font-size: 13px; font-weight: 400; }
+.tabs button[aria-selected="true"] .c { color: var(--ink-2); }
+
+/* people: how much each person has open */
+.people h2, .lane > h2, .bg-t {
+  font: 600 12px/1.2 var(--font-body); text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-2); margin: 0;
+}
+.people { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.scope { display: grid; gap: 8px; margin-bottom: 10px; min-width: 0; }
+.scope label { display: grid; gap: 3px; font-size: 13px; color: var(--ink-2); min-width: 0; }
+.scope .pick { display: grid; gap: 3px; min-width: 0; }
+.scope .pick-label { font-size: 13px; color: var(--ink-2); }
+.scope .pick-btn {
+  font: 14px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule);
+  border-radius: 4px; padding: 6px 8px; min-height: 34px; width: 100%; min-width: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;
+}
+.scope .pick-btn ui-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scope .pick-btn .caret { color: var(--ink-3); }
+.scope .pick-btn:focus-visible { outline: 2px solid var(--need); outline-offset: 1px; }
+.scope .clear { justify-self: start; }
+.who { display: flex; flex-wrap: wrap; gap: 6px; }
+.who ui-toggle { display: contents; }
+.who button {
+  font: inherit; font-size: 14px; color: var(--ink); background: transparent; border: 1px solid var(--rule);
+  border-radius: 4px; padding: 6px 10px; min-height: 40px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.who button:hover { border-color: var(--ink-3); }
+.who button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.who .pips { display: inline-flex; gap: 3px; align-items: center; }
+.who .n { font-variant-numeric: tabular-nums; color: var(--ink-3); font-size: 13px; }
+.who button[aria-pressed="true"] .n { color: inherit; }
+.who button[aria-pressed="true"] .pip.need { background: var(--need-soft); }
+.who button[aria-pressed="true"] .pip.ok { background: currentColor; }
+.who button[aria-pressed="true"] .pip.flight, .who button[aria-pressed="true"] .pip.back { border-color: currentColor; }
+.note { color: var(--ink-3); font-size: 13px; margin: 0; max-width: 62ch; }
+
+/* lanes */
+.lane { display: grid; gap: 10px; min-width: 0; scroll-margin-top: 16px; }
+.lane > h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.lane > h2 .c { font-variant-numeric: tabular-nums; color: var(--ink); }
+.lane > h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink-3); font-size: 13px; }
+.none { color: var(--ink-3); font-size: 14px; margin: 0; }
+
+/* ticket: a review that waits on you. The only filled blocks on the page. */
+.tickets { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.ticket { background: var(--surface); border: 1px solid var(--need); border-radius: 4px; display: grid; min-width: 0; align-content: start; }
+.ticket .band {
+  background: var(--need); color: var(--need-ink); padding: 8px 14px; display: flex; justify-content: space-between;
+  gap: 12px; align-items: baseline; font-weight: 600;
+}
+.ticket .band time { font-weight: 400; font-size: 13px; white-space: nowrap; }
+.ticket .body { padding: 14px; display: grid; gap: 12px; }
+.ticket .title { font: 500 18px/1.3 var(--font-body); margin: 0; overflow-wrap: anywhere; }
+.ticket .title a { text-decoration: none; }
+.ticket .title a:hover { text-decoration: underline; }
+.meta { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--ink-2); font-size: 13px; align-items: baseline; }
+.size .add { color: var(--v-ok); }
+.size .del { color: var(--v-stop); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+/* open: a split button, T3 Code by default, the browser in its menu */
+.split { position: relative; display: inline-flex; align-items: stretch; }
+/* a button whose action is under way: a spinner, its label saying what it's doing, not pressable meanwhile */
+button.loading { cursor: progress; gap: 7px; }
+button.loading .spin { width: 10px; height: 10px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+.split > ui-button:first-child > :is(a, button) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split > ui-menu { display: flex; }
+.split ui-menu-trigger { display: flex; }
+.split .more {
+  border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding-inline: 10px; min-width: 36px;
+  justify-content: center; font: inherit; cursor: pointer;
+}
+.split .go.more { border-left: 1px solid color-mix(in srgb, var(--need-ink) 35%, var(--need)); }
+/* menus and select lists (UI SDK popups: placed by UI SDK, styled here) */
+ui-menu-content.menu, ui-select-content.menu {
+  margin: 0; padding: 4px; min-width: max(var(--anchor-width, 0px), 180px); max-height: var(--available-height, 70vh); overflow: auto;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14); font-size: 14px;
+}
+.menu [data-slot="menu-item"], .menu [data-slot="select-item"] {
+  display: flex; align-items: center; min-height: 40px; padding: 6px 12px; border-radius: 3px; white-space: nowrap;
+  text-decoration: none; color: var(--ink); cursor: pointer; outline: none;
+}
+.menu [data-highlighted] { background: var(--bg); }
+.menu [data-slot="select-item"][data-selected] { font-weight: 600; }
+.menu [data-disabled] { opacity: 0.55; cursor: default; }
+.go {
+  background: var(--need); color: var(--need-ink); border: 1px solid var(--need); border-radius: 4px; font: inherit;
+  font-weight: 600; padding: 8px 16px; min-height: 44px; display: inline-flex; align-items: center;
+  text-decoration: none; cursor: pointer;
+}
+.go:hover { filter: brightness(1.12); }
+.ticket .plain { min-height: 44px; padding-inline: 14px; font-size: 14px; }
+.plain[disabled], .go[disabled] { opacity: 0.55; cursor: default; filter: none; }
+
+/* post: the two buttons that act as you, each opening the exact text first */
+.post { display: grid; gap: 8px; border-top: 1px solid var(--rule); padding-top: 12px; min-width: 0; }
+.row .post { margin-top: 6px; }
+.post .did { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+.post .did b { color: var(--v-ok); font-weight: 600; }
+.post .did.warn b { color: var(--stuck); }
+.post .did.err b { color: var(--alarm); }
+.compose { display: grid; gap: 10px; min-width: 0; }
+.compose .what { margin: 0; font-size: 14px; color: var(--ink-2); }
+.compose .what b { color: var(--ink); font-weight: 600; }
+ui-textarea { display: grid; min-width: 0; }
+.compose textarea {
+  font: 14px/1.45 var(--font-body); color: var(--ink); background: var(--bg); border: 1px solid var(--rule);
+  border-radius: 4px; padding: 10px; width: 100%; min-width: 0; min-height: 8em; resize: vertical;
+}
+.compose textarea:focus-visible { outline: 2px solid var(--need); outline-offset: 1px; }
+.compose .event { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.compose .event legend { font-size: 13px; color: var(--ink-2); padding: 0; margin-bottom: 6px; width: 100%; }
+.compose .event label {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; min-height: 32px;
+  border: 1px solid var(--rule); border-radius: 4px; padding: 4px 10px;
+}
+.compose .event label:has(ui-radio[aria-checked="true"]) { border-color: var(--need); background: var(--need-soft); }
+.compose .event .radios { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* radios and checkboxes: UI SDK draws nothing, so the marks are drawn here */
+ui-radio.radio, ui-checkbox.box {
+  width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; box-sizing: border-box;
+  border: 1.5px solid var(--ink-3); background: var(--surface); cursor: pointer;
+}
+ui-radio.radio { border-radius: 50%; }
+ui-radio.radio[aria-checked="true"] { border-color: var(--need); }
+ui-radio.radio ui-radio-indicator { width: 8px; height: 8px; border-radius: 50%; background: var(--need); }
+ui-checkbox.box { border-radius: 3px; font-size: 12px; line-height: 1; color: var(--need-ink); }
+ui-checkbox.box[aria-checked="true"] { background: var(--need); border-color: var(--need); }
+ui-radio[aria-disabled="true"], ui-checkbox[aria-disabled="true"], ui-radio[data-disabled], ui-checkbox[data-disabled] { opacity: 0.55; cursor: default; }
+label.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+/* what an agent asks to do as you: his answer, in a dialog the agent can't see */
+dialog.ask {
+  max-width: min(480px, calc(100vw - 32px)); border: 1px solid var(--rule); border-left: 3px solid var(--need); border-radius: 4px;
+  background: var(--surface); color: var(--ink); padding: 18px 20px; display: grid; gap: 10px;
+}
+dialog.ask:not([open]) { display: none; }
+dialog.ask::backdrop { background: rgb(0 0 0 / 0.35); }
+dialog.ask h2 { margin: 0; font: 600 13px/1.2 var(--font-body); text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-2); }
+dialog.ask .say { margin: 0; font-size: 18px; line-height: 1.35; }
+dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+.compose .event .hint { font-size: 12px; color: var(--ink-3); }
+.report {
+  border-top: 1px solid var(--rule); padding-top: 10px; max-height: 28rem; overflow: auto; min-width: 0;
+  font-size: 14px; color: var(--ink); display: grid; gap: 4px; align-content: start; overscroll-behavior: contain;
+}
+.report p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.report .h { font-weight: 600; margin-top: 8px; }
+.report .h:first-child { margin-top: 0; }
+.report .li { padding-left: 1.4em; text-indent: -1.4em; }
+.report .gap { height: 4px; }
+.report code { font-family: var(--font-mono); font-size: 0.88em; }
+.report .note { font-size: 12px; }
+.calls { display: grid; gap: 10px; min-width: 0; }
+.call { border: 1px solid var(--rule); border-radius: 4px; margin: 0; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
+.call legend { font-weight: 600; padding: 0 4px; overflow-wrap: anywhere; }
+.call .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.call .opts button {
+  font: 14px/1.3 var(--font-body); color: var(--ink); background: var(--surface); text-align: left; cursor: pointer;
+  border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; min-height: 32px; max-width: 100%;
+}
+.call .opts button[aria-pressed="true"] { border-color: var(--need); background: var(--need-soft); }
+.call .opts button:focus-visible { outline: 2px solid var(--need); outline-offset: 1px; }
+.call .opts .hint { font-size: 12px; color: var(--ink-3); margin-left: 6px; }
+.call .rec { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+.call .notes-t { font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
+.call .notes-t::before { content: "\25B8\00a0"; }
+.call .notes-t[aria-expanded="true"]::before { content: "\25BE\00a0"; }
+.call .notes .report { border-top: 0; max-height: 16rem; padding-top: 6px; }
+.call textarea { min-height: 3em; }
+.compose .count { font-size: 14px; color: var(--ink-2); align-self: center; }
+.own .group { display: grid; gap: 6px; min-width: 0; }
+.own .group > h3 { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-2); display: flex; gap: 8px; align-items: center; }
+.own .group > h3 .c { font-variant-numeric: tabular-nums; color: var(--ink); }
+.own .group > ui-collapsible { display: grid; gap: 6px; min-width: 0; }
+.own .group h3 { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.own .group h3 > span { display: inline-flex; gap: 8px; align-items: center; }
+.own .lane-t { font: inherit; color: inherit; background: none; border: 0; padding: 4px 0; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.own .lane-t > span { display: inline-flex; gap: 8px; align-items: center; }
+.own .lane-t .c { font-variant-numeric: tabular-nums; color: var(--ink); }
+.own .lane-t .arrow { display: inline-block; transition: transform .12s; }
+.own .lane-t[aria-expanded="false"] .arrow { transform: rotate(-90deg); }
+.own .reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; font-size: 14px; color: var(--ink-2); }
+.own .reasons li { overflow-wrap: anywhere; }
+.own .reasons.fix li::before { content: "\2715"; color: var(--alarm); font-size: 11px; margin-right: 6px; }
+.own .reasons.wait li::before { content: "\2022"; color: var(--ink-3); margin-right: 6px; }
+.own .fixline { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+.own .fixline b { font-weight: 600; color: var(--ink); }
+.own .fixline.err b { color: var(--alarm); }
+.meta .on { font-weight: 600; color: var(--need); }
+.own .lock { margin: 0; border: 1px solid var(--rule); border-left: 3px solid var(--flight); border-radius: 4px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; color: var(--ink-2); }
+.own .lock span { overflow-wrap: anywhere; min-width: 0; flex: 1 1 18rem; }
+.own .lock b { color: var(--ink); font-weight: 600; }
+/* a stack or feature: its PRs together, in merge order, with one set of buttons for the whole */
+.stack { border: 1px solid var(--rule); border-left: 3px solid var(--need); border-radius: 4px; padding: 10px 12px 0; display: grid; gap: 6px; min-width: 0; }
+.stack-h { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; }
+.stack-h .name { margin: 0; font-weight: 600; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; min-width: 0;
+  padding-left: 30px; text-indent: -30px; }  /* a hanging indent: wrapped lines start after the fold arrow */
+.stack-h .kind { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--need); margin-right: 8px; }
+.stack-h .name a { text-decoration: none; }
+.stack-h .name a:hover { text-decoration: underline; }
+.stack-h .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.stack .rows { border-top: 1px solid var(--rule); margin: 0 -12px; padding: 0 12px; }
+.stack .rows .row:last-child { border-bottom: 0; }
+.stack-h ui-collapsible-trigger { display: inline; }
+.stack-h .name > * { text-indent: 0; }
+.stack-h .twist { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 0; margin: -4px 4px -4px -6px; vertical-align: middle; }
+.stack-h .twist span { display: inline-block; transition: transform .12s; }
+.stack-h .twist[aria-expanded="false"] span { transform: rotate(-90deg); }
+.stack .sum { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
+.stack > ui-collapsible { display: grid; gap: 6px; min-width: 0; }
+.stack > ui-collapsible[data-open] > .sum { display: none; }
+.stack .pos { font-variant-numeric: tabular-nums; color: var(--ink-3); font-weight: 600; }
+.stack .row { grid-template-columns: 136px minmax(var(--title-min), 1fr) auto; }  /* room for the position before the status */
+/* a PR stacked on another in the card sits under it, indented a step per level, an elbow pointing back up */
+.stack .row.nested { --step: 28px; position: relative; margin-left: calc(var(--depth) * var(--step)); }
+.stack .row.nested::before {
+  content: ""; position: absolute; left: calc(var(--step) * -1 + 4px); top: 0; width: calc(var(--step) - 8px);
+  height: 21px; border: solid var(--ink-3); border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 6px; opacity: .6;
+}
+.compose .opts-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; }
+.compose .opts-row label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+.compose .msg { margin: 0; font-size: 14px; color: var(--alarm); overflow-wrap: anywhere; }
+.compose .msg:empty { display: none; }
+
+/* verdict: four steps of severity, as a label, a color and a meter */
+.verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.verdict .meter { display: inline-flex; gap: 3px; }
+.verdict .meter i { width: 14px; height: 8px; border: 1px solid currentColor; display: block; opacity: 0.45; }
+.verdict .meter i.f { background: currentColor; opacity: 1; }
+.verdict .label { font-weight: 600; }
+.verdict .fix { color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.verdict .fix b { color: var(--ink); font-weight: 600; }
+.verdict .fix .dec, .verdict .fix .dec b { color: var(--need); font-weight: 600; }
+.tally .need, .tally .need b { color: var(--need); font-weight: 600; }
+.tally .quiet { color: var(--ink-3); font-weight: 400; }
+.ticket .verdict .label { font: 700 20px/1.1 var(--font-display); }
+.ticket .verdict .meter i { width: 20px; height: 10px; }
+.v1 .label, .v1 .meter { color: var(--v-ok); }
+.v2 .label, .v2 .meter { color: var(--v-fix); }
+.v3 .label, .v3 .meter { color: var(--v-work); }
+.v4 .label, .v4 .meter { color: var(--v-stop); }
+.verdict.old { font-size: 13px; }
+.verdict.old .fix { font-size: 13px; }
+
+/* ruled rows: with the reviewer, waiting on the author, approved, done */
+.rows { border-top: 1px solid var(--rule); }
+/* The title keeps at least --title-min; the buttons wrap under each other rather than squeeze it to a few letters. */
+.row {
+  --title-min: min(16rem, 40%);
+  display: grid; grid-template-columns: 112px minmax(var(--title-min), 1fr) auto; gap: 4px 16px; align-items: start;
+  padding: 12px 0; border-bottom: 1px solid var(--rule);
+}
+.tag { display: inline-flex; align-items: flex-start; gap: 7px; font-size: 13px; font-weight: 600; line-height: 1.35; padding-top: 2px; }
+.tag .pip { margin-top: 4px; }
+.l-flight .tag { color: var(--flight); }
+.l-stuck .tag { color: var(--stuck); }
+.l-ok .tag { color: var(--v-ok); }
+.l-back .tag { color: var(--ink-3); font-weight: 500; }
+.row.alarm .tag { color: var(--alarm); }
+.row.alarm .pip.flight { border-color: var(--alarm); }
+.row .main { display: grid; gap: 3px; min-width: 0; }
+/* CI still running: a chip with a spinner, so a PR that is only waiting on its checks is told apart at a glance */
+.ci {
+  display: inline-flex; align-items: center; gap: 6px; width: fit-content; margin: 2px 0; padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--flight) 40%, transparent); border-radius: 999px;
+  background: color-mix(in srgb, var(--flight) 12%, transparent); color: var(--flight);
+  font-size: 12.5px; font-weight: 600; line-height: 1.5; white-space: nowrap;
+}
+.ci .t { font-weight: 400; font-variant-numeric: tabular-nums; }
+.ci .spin { width: 9px; height: 9px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
+.stack-h .ci { margin: 0 0 0 4px; }
+@keyframes ci-spin { to { transform: rotate(360deg); } }
+.row .title { font-weight: 500; margin: 0; overflow-wrap: anywhere; font-size: 15px; }
+.row .title a { text-decoration: none; }
+.row .title a:hover { text-decoration: underline; }
+.why { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+.why b { font-weight: 600; color: var(--ink); }
+.row.alarm .why b { color: var(--alarm); }
+.row .end { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 13px; color: var(--ink-3); }
+.row .end .acts { justify-content: flex-end; }
+.row .end time { white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.l-back .title { font-weight: 400; color: var(--ink-2); font-size: 14px; }
+.l-back.row { padding: 8px 0; }
+
+.bg { display: block; }
+.bg-t { cursor: pointer; padding: 10px 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; background: none; border: 0; width: 100%; text-align: left; }
+.bg-t::before { content: "+"; font: 500 16px/1 var(--font-mono); width: 10px; color: var(--ink-3); }
+.bg-t[aria-expanded="true"]::before { content: "\2212"; }
+.bg-t .c { color: var(--ink); }
+.bg-t .hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink-3); font-size: 13px; }
+
+@media (max-width: 640px) {
+  .big { font-size: 64px; }
+  .say { font-size: 21px; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .row .tag { grid-column: 1; grid-row: 1; }
+  .row .end { display: contents; }
+  .row .end time { grid-column: 2; grid-row: 1; }
+  .row .main { grid-column: 1 / -1; grid-row: 2; }
+  .row .acts { grid-column: 1 / -1; grid-row: 3; padding-top: 4px; }
+  .row .plain { min-height: 40px; padding-inline: 14px; }
+  .stack .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .stack .row.nested { --step: 16px; }
+}
+@media (min-width: 980px) {
+  body { padding-block: 32px 64px; }
+  .layout { grid-template-columns: minmax(0, 1fr) 280px; gap: 48px; align-items: start; }
+  .lanes { grid-column: 1; grid-row: 1 / span 2; }
+  .people { grid-column: 2; grid-row: 1; }
+  .foot { grid-column: 2; grid-row: 2; }
+  .who { flex-direction: column; }
+  .who button { justify-content: space-between; width: 100%; }
+  .who .right { margin-left: auto; }
+  .big { font-size: 104px; }
+  .say { font-size: 30px; }
+}
+.who .right { display: inline-flex; align-items: center; gap: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ci .spin, button.loading .spin { animation: ci-spin 1.1s linear infinite; }
+  .plain, .who button { transition: border-color .15s, background-color .15s, color .15s; }
+  html { scroll-behavior: smooth; }
+}
+</style>
+<!-- UI SDK (reviews/ui-sdk): a pinned bundle served by q, never a CDN, since any script here can press the buttons.
+     A classic script, so its elements are defined before the page script below builds them. -->
+<style>
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 10px max(16px, env(safe-area-inset-left)); background: var(--need-soft); color: var(--ink); font: 14px/1.4 var(--font-body);
+  border-bottom: 1px solid var(--rule); }
+.demo-bar .demo-acts { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+</style>
+<script>
+(function () {
+  var shift = Date.now() - 1767632400000;
+  var ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+  function move(v) {
+    if (typeof v === "string" && ISO.test(v)) return new Date(Date.parse(v) + shift).toISOString();
+    if (Array.isArray(v)) return v.map(move);
+    if (v && typeof v === "object") {
+      var o = {};
+      Object.keys(v).forEach(function (k) { o[k] = move(v[k]); });
+      return o;
+    }
+    return v;
+  }
+  var data = move({"rows":[{"key":"acme/api#482","repo":"api","n":482,"url":"https://github.com/acme/api/pull/482","title":"Retry webhook deliveries with backoff instead of dropping them","person":"Priya","status":"ready","status_label":"Ready for you","verdict":"Approve once fixed","must_fix":1,"should_fix":2,"decide":2,"reviewed_at":"2026-01-05T16:48:00.000Z","head":"482a7c3","head_sha":"482a7c3000000000000000000000000000000000","gh_head":"482a7c3","since":"2026-01-05T16:20:00.000Z","waiting":null,"mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":214,"deletions":41,"created_at":"2026-01-05T07:00:00.000Z","files":7,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":2,"first_pass":null,"calls":null,"agent":null},{"key":"acme/web#1307","repo":"web","n":1307,"url":"https://github.com/acme/web/pull/1307","title":"Settings: let admins export the audit log as CSV","person":"Tomás","status":"ready","status_label":"Ready for you","verdict":"Approve","must_fix":0,"should_fix":1,"decide":0,"reviewed_at":"2026-01-05T16:05:00.000Z","head":"1307a7c","head_sha":"1307a7c300000000000000000000000000000000","gh_head":"1307a7c","since":"2026-01-05T16:20:00.000Z","waiting":null,"mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":96,"deletions":12,"created_at":"2026-01-05T07:00:00.000Z","files":4,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":null,"agent":null},{"key":"acme-labs/pipeline#57","repo":"pipeline","n":57,"url":"https://github.com/acme-labs/pipeline/pull/57","title":"Backfill embeddings for archived documents","person":"Ana","status":"ready","status_label":"Ready for you","verdict":"Do not merge","must_fix":2,"should_fix":1,"decide":1,"reviewed_at":"2026-01-05T16:35:00.000Z","head":"57a7c30","head_sha":"57a7c30000000000000000000000000000000000","gh_head":"57a7c30","since":"2026-01-05T16:20:00.000Z","waiting":null,"mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":640,"deletions":88,"created_at":"2026-01-05T07:00:00.000Z","files":14,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":null,"agent":null},{"key":"acme/mobile#233","repo":"mobile","n":233,"url":"https://github.com/acme/mobile/pull/233","title":"Offline queue for photo uploads","person":"Jun","status":"reviewing","status_label":"Reviewing","verdict":null,"must_fix":null,"should_fix":null,"decide":null,"reviewed_at":null,"head":"233a7c3","head_sha":"233a7c3000000000000000000000000000000000","gh_head":"233a7c3","since":"2026-01-05T16:56:00.000Z","waiting":null,"mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":388,"deletions":57,"created_at":"2026-01-05T07:00:00.000Z","files":11,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":null,"agent":null},{"key":"acme/web#1295","repo":"web","n":1295,"url":"https://github.com/acme/web/pull/1295","title":"Billing: show tax on the invoice preview","person":"Ana","status":"calls","status_label":"Your calls are with the reviewer","verdict":"Approve once fixed","must_fix":1,"should_fix":0,"decide":0,"reviewed_at":"2026-01-05T15:50:00.000Z","head":"1295a7c","head_sha":"1295a7c300000000000000000000000000000000","gh_head":"1295a7c","since":"2026-01-05T16:57:00.000Z","waiting":null,"mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":120,"deletions":30,"created_at":"2026-01-05T07:00:00.000Z","files":5,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":"queued","agent":null},{"key":"acme/api#479","repo":"api","n":479,"url":"https://github.com/acme/api/pull/479","title":"Rate-limit the public search endpoint","person":"Tomás","status":"first_pass","status_label":"First pass posted","verdict":"Comment, needs work","must_fix":2,"should_fix":3,"decide":0,"reviewed_at":"2026-01-05T14:00:00.000Z","head":"479a7c3","head_sha":"479a7c3000000000000000000000000000000000","gh_head":"479a7c3","since":"2026-01-05T14:00:00.000Z","waiting":null,"mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":120,"deletions":30,"created_at":"2026-01-05T07:00:00.000Z","files":5,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":"https://github.com/acme/api/pull/479#pullrequestreview-1","calls":null,"agent":null},{"key":"acme/web#1301","repo":"web","n":1301,"url":"https://github.com/acme/web/pull/1301","title":"Fix focus trap in the invite dialog","person":"Priya","status":"waiting","status_label":"Not ready yet","verdict":null,"must_fix":null,"should_fix":null,"decide":null,"reviewed_at":null,"head":"1301a7c","head_sha":"1301a7c300000000000000000000000000000000","gh_head":"1301a7c","since":"2026-01-05T16:54:00.000Z","waiting":"CI running","mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":120,"deletions":30,"created_at":"2026-01-05T07:00:00.000Z","files":5,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":null,"agent":null},{"key":"acme-labs/notebooks#19","repo":"notebooks","n":19,"url":"https://github.com/acme-labs/notebooks/pull/19","title":"Pin the plotting library","person":"Jun","status":"waiting","status_label":"Not ready yet","verdict":null,"must_fix":null,"should_fix":null,"decide":null,"reviewed_at":null,"head":"19a7c30","head_sha":"19a7c30000000000000000000000000000000000","gh_head":"19a7c30","since":"2026-01-05T14:40:00.000Z","waiting":"Draft","mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":120,"deletions":30,"created_at":"2026-01-05T07:00:00.000Z","files":5,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":null,"agent":null},{"key":"acme/docs#85","repo":"docs","n":85,"url":"https://github.com/acme/docs/pull/85","title":"Explain SSO setup for Okta","person":"Ana","status":"commented","status_label":"You commented","verdict":"Comment, needs work","must_fix":1,"should_fix":0,"decide":0,"reviewed_at":"2026-01-05T02:00:00.000Z","head":"85a7c30","head_sha":"85a7c30000000000000000000000000000000000","gh_head":"85a7c30","since":"2026-01-05T02:20:00.000Z","waiting":null,"mine":"commented","mine_head":"85a7c30","thread":null,"thread_web":null,"additions":120,"deletions":30,"created_at":"2026-01-05T07:00:00.000Z","files":5,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":null,"agent":null},{"key":"acme/docs#88","repo":"docs","n":88,"url":"https://github.com/acme/docs/pull/88","title":"Document the webhook retry policy","person":"Jun","status":"approved","status_label":"You approved","verdict":"Approve","must_fix":0,"should_fix":0,"decide":0,"reviewed_at":"2026-01-05T12:00:00.000Z","head":"88a7c30","head_sha":"88a7c30000000000000000000000000000000000","gh_head":"88a7c30","since":"2026-01-05T12:10:00.000Z","waiting":null,"mine":"approved","mine_head":"88a7c30","thread":null,"thread_web":null,"additions":120,"deletions":30,"created_at":"2026-01-05T07:00:00.000Z","files":5,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":null,"agent":null},{"key":"acme/api#471","repo":"api","n":471,"url":"https://github.com/acme/api/pull/471","title":"Drop the legacy v1 token format","person":"Priya","status":"merged","status_label":"Merged","verdict":"Approve","must_fix":0,"should_fix":null,"decide":0,"reviewed_at":null,"head":"471a7c3","head_sha":"471a7c3000000000000000000000000000000000","gh_head":"471a7c3","since":"2026-01-04T16:00:00.000Z","waiting":null,"mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":120,"deletions":30,"created_at":"2026-01-05T07:00:00.000Z","files":5,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":null,"agent":null},{"key":"acme/web#1288","repo":"web","n":1288,"url":"https://github.com/acme/web/pull/1288","title":"Try a new date picker","person":"Tomás","status":"closed","status_label":"Closed","verdict":null,"must_fix":null,"should_fix":null,"decide":null,"reviewed_at":null,"head":"1288a7c","head_sha":"1288a7c300000000000000000000000000000000","gh_head":"1288a7c","since":"2026-01-03T16:40:00.000Z","waiting":null,"mine":null,"mine_head":null,"thread":null,"thread_web":null,"additions":120,"deletions":30,"created_at":"2026-01-05T07:00:00.000Z","files":5,"pushed_at":"2026-01-05T15:30:00.000Z","rounds":1,"first_pass":null,"calls":null,"agent":null}],"mine":[{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":true,"behind":false,"conflicts":false,"update":null,"key":"acme/web#1310","repo":"web","n":1310,"url":"https://github.com/acme/web/pull/1310","title":"Dark mode for the billing pages","status":"merge","why":[],"wait":[],"can_merge":true,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"1310b41e00000000000000000000000000000000","head":"1310b41","branch":"feature/1310","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":142,"deletions":38,"files":6,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":null},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":false,"behind":false,"conflicts":false,"update":null,"key":"acme/api#485","repo":"api","n":485,"url":"https://github.com/acme/api/pull/485","title":"Paginate the audit log query","status":"fix","why":["Unanswered review comments: CodeRabbit 3 (2 on changed code)"],"wait":[],"can_merge":false,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"485b41e000000000000000000000000000000000","head":"485b41e","branch":"autopilot/485","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":61,"deletions":9,"files":3,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":"Autopilot"},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":false,"behind":false,"conflicts":true,"update":null,"key":"acme/mobile#236","repo":"mobile","n":236,"url":"https://github.com/acme/mobile/pull/236","title":"Upgrade the navigation library","status":"fix","why":["Merge conflicts with main"],"wait":[],"can_merge":false,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"236b41e000000000000000000000000000000000","head":"236b41e","branch":"feature/236","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":512,"deletions":470,"files":23,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":null},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":false,"behind":true,"conflicts":false,"update":null,"key":"acme/docs#91","repo":"docs","n":91,"url":"https://github.com/acme/docs/pull/91","title":"Quickstart: one page instead of three","status":"fix","why":["Behind main; the branch needs updating"],"wait":[],"can_merge":false,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"91b41e0000000000000000000000000000000000","head":"91b41e0","branch":"autopilot/91","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":80,"deletions":20,"files":3,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":"Autopilot"},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":false,"behind":false,"conflicts":false,"update":null,"key":"acme/api#488","repo":"api","n":488,"url":"https://github.com/acme/api/pull/488","title":"Encrypt webhook secrets at rest","status":"fix","why":["Changes requested by Priya"],"wait":[],"can_merge":false,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"488b41e000000000000000000000000000000000","head":"488b41e","branch":"feature/488","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":120,"deletions":44,"files":5,"reviews":[],"checks":6,"project":true,"running":null,"verdict":"Approve once fixed","must_fix":1,"should_fix":1,"reviewed":true,"thread":null,"fix":null,"ask":null,"agent":null},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":false,"behind":false,"conflicts":false,"update":null,"key":"acme/web#1315","repo":"web","n":1315,"url":"https://github.com/acme/web/pull/1315","title":"Retry failed exports from the queue","status":"fixing","why":[],"wait":[],"can_merge":false,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"1315b41e00000000000000000000000000000000","head":"1315b41","branch":"autopilot/1315","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":80,"deletions":20,"files":3,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":{"status":"sent","at":"2026-01-05T16:54:00.000Z","head":"1315b41e00000000000000000000000000000000"},"ask":null,"agent":"Autopilot"},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":false,"behind":false,"conflicts":false,"update":null,"key":"acme-labs/pipeline#61","repo":"pipeline","n":61,"url":"https://github.com/acme-labs/pipeline/pull/61","title":"Cache tokenizer downloads in CI","status":"reviewing","why":[],"wait":[],"can_merge":false,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"61b41e0000000000000000000000000000000000","head":"61b41e0","branch":"autopilot/61","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":80,"deletions":20,"files":3,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":"queued","agent":"Autopilot"},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":false,"behind":false,"conflicts":false,"update":null,"key":"acme/web#1312","repo":"web","n":1312,"url":"https://github.com/acme/web/pull/1312","title":"Cache the dashboard's chart queries","status":"wait","why":[],"wait":["2 of 6 checks running"],"can_merge":false,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"1312b41e00000000000000000000000000000000","head":"1312b41","branch":"autopilot/1312","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":80,"deletions":20,"files":3,"reviews":[],"checks":6,"project":true,"running":{"n":2,"names":["test (1/2)","test (2/2)"],"since":"2026-01-05T16:57:00.000Z"},"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":"Autopilot"},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":true,"behind":false,"conflicts":false,"update":null,"key":"acme/api#490","repo":"api","n":490,"url":"https://github.com/acme/api/pull/490","title":"Usage metering: record events","status":"merge","why":[],"wait":[],"can_merge":true,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"490b41e000000000000000000000000000000000","head":"490b41e","branch":"metering/events","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":230,"deletions":14,"files":8,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":null,"group":"acme/api:stack-490","pos":1,"depth":0},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":false,"behind":false,"conflicts":false,"update":null,"key":"acme/api#491","repo":"api","n":491,"url":"https://github.com/acme/api/pull/491","title":"Usage metering: hourly rollups","status":"fix","why":["Checks failing: test"],"wait":[],"can_merge":false,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"491b41e000000000000000000000000000000000","head":"491b41e","branch":"metering/rollups","base":"metering/events","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":175,"deletions":6,"files":3,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":null,"group":"acme/api:stack-490","pos":2,"depth":1,"on":490},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":false,"behind":false,"conflicts":false,"update":null,"key":"acme/api#492","repo":"api","n":492,"url":"https://github.com/acme/api/pull/492","title":"Usage metering: show usage on the invoice","status":"wait","why":[],"wait":["Merges together with #490, #491 below it, once ready"],"can_merge":false,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"492b41e000000000000000000000000000000000","head":"492b41e","branch":"metering/invoice","base":"metering/rollups","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":98,"deletions":21,"files":3,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":null,"group":"acme/api:stack-490","pos":3,"depth":2,"on":491},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":true,"behind":false,"conflicts":false,"update":null,"key":"acme/web#1318","repo":"web","n":1318,"url":"https://github.com/acme/web/pull/1318","title":"Team invites: invite form","status":"merge","why":[],"wait":[],"can_merge":true,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"1318b41e00000000000000000000000000000000","head":"1318b41","branch":"autopilot/1318","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":160,"deletions":12,"files":5,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":"Autopilot","group":"acme/web:issue-1290","pos":1,"depth":0},{"issues":[],"blocked":[],"created_at":"2026-01-05T02:00:00.000Z","stack":null,"default":"main","ready":true,"behind":false,"conflicts":false,"update":null,"key":"acme/web#1319","repo":"web","n":1319,"url":"https://github.com/acme/web/pull/1319","title":"Team invites: accept page","status":"merge","why":[],"wait":[],"can_merge":true,"methods":["squash","rebase","merge"],"method":"squash","head_sha":"1319b41e00000000000000000000000000000000","head":"1319b41","branch":"autopilot/1319","base":"main","updated_at":"2026-01-05T16:30:00.000Z","pushed_at":"2026-01-05T16:15:00.000Z","additions":118,"deletions":4,"files":4,"reviews":[],"checks":6,"project":true,"running":null,"verdict":null,"must_fix":null,"should_fix":null,"reviewed":false,"thread":null,"fix":null,"ask":null,"agent":"Autopilot","group":"acme/web:issue-1290","pos":2,"depth":0}],"stacks":[{"id":"acme/api:stack-490","kind":"stack","repo":"acme/api","issue":null,"title":"Usage metering: record events","keys":["acme/api#490","acme/api#491","acme/api#492"],"status":"fix","methods":["squash","rebase"],"method":"squash","default":"main","project":true,"job":null},{"id":"acme/web:issue-1290","kind":"issue","repo":"acme/web","issue":{"n":1290,"url":"https://github.com/acme/web/issues/1290"},"title":"Team invites","keys":["acme/web#1318","acme/web#1319"],"status":"merge","methods":["squash","rebase","merge"],"method":"squash","default":"main","project":true,"job":null}],"locks":{},"updated":"2026-01-05T17:00:00.000Z","mine_at":"2026-01-05T17:00:00.000Z","last_poll":"2026-01-05T16:49:00.000Z","check_started":"2026-01-05T13:00:00.000Z"}), prepared = move({"acme/api#482":{"key":"acme/api#482","head":"482a7c3000000000000000000000000000000000","verdict":"Approve once fixed","event":"COMMENT","github":"Before merging:\n1. Retries can run forever. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n\nWorth doing too:\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.\n2. No test covers a 429 with `Retry-After`. Add one beside the 500 case.","slack":"Reviewed #482: one thing to fix first, details on the PR.","report":"## api#482: Retry webhook deliveries with backoff instead of dropping them — Approve once fixed\n\nThe change is the right shape; a few things to fix before it goes in.\n\n**Must fix before merge**\n1. Retries can run forever: `deliver.ts:88`. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n\n**Should fix**\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.\n2. No test covers a 429 with `Retry-After`. Add one beside the 500 case.\n\n**For you to decide**\n1. **Keep failed deliveries for 7 days or 30?** The PR keeps them 30 days. That is about 4 GB a month at today's volume; 7 days covers every replay request in the last quarter.\n   - (a) 7 days\n   - (b) 30 days, as in the PR\n   - Recommendation: (a) 7 days, and say so in the docs.\n2. **Should a delivery that keeps failing turn the webhook off?** Customers have asked both ways.\n   - (a) Turn it off and email the owner\n   - (b) Keep retrying and only email\n   - Recommendation: (a), behind a setting that defaults on.\n\n**Checked and fine**: migrations are reversible, the new endpoint checks the caller's team, no new dependencies.\n\n**Not checked**: behaviour under real traffic; only the load test would show it.","decisions":[{"n":1,"q":"Keep failed deliveries for 7 days or 30?","notes":"The PR keeps them 30 days. That is about 4 GB a month at today's volume; 7 days covers every replay request in the last quarter.","options":[{"id":"a","label":"7 days"},{"id":"b","label":"30 days, as in the PR"}],"rec":"(a) 7 days, and say so in the docs.","rec_id":"a"},{"n":2,"q":"Should a delivery that keeps failing turn the webhook off?","notes":"Customers have asked both ways.","options":[{"id":"a","label":"Turn it off and email the owner"},{"id":"b","label":"Keep retrying and only email"}],"rec":"(a), behind a setting that defaults on.","rec_id":"a"}],"reported_at":"2026-01-05T16:48:00.000Z","to":"Priya"},"acme/web#1307":{"key":"acme/web#1307","head":"1307a7c300000000000000000000000000000000","verdict":"Approve","event":"APPROVE","github":"\nWorth doing too:\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.","slack":"Reviewed #1307: approved, thanks!","report":"## web#1307: Settings: let admins export the audit log as CSV — Approve\n\nSmall and careful; it does what the description says.\n\n**Should fix**\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.\n\n**Checked and fine**: migrations are reversible, the new endpoint checks the caller's team, no new dependencies.\n\n**Not checked**: behaviour under real traffic; only the load test would show it.","decisions":[],"reported_at":"2026-01-05T16:05:00.000Z","to":"Tomás"},"acme-labs/pipeline#57":{"key":"acme-labs/pipeline#57","head":"57a7c30000000000000000000000000000000000","verdict":"Do not merge","event":"REQUEST_CHANGES","github":"Before merging:\n1. Retries can run forever. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n2. The secret is logged on failure. The error path prints the whole request, headers included. Fix: drop the `Authorization` header before logging.\n\nWorth doing too:\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.","slack":"Reviewed #57: 2 things to fix first, details on the PR.","report":"## pipeline#57: Backfill embeddings for archived documents — Do not merge\n\nThe approach works, but it loses data as written, and it needs a run plan first.\n\n**Must fix before merge**\n1. Retries can run forever: `deliver.ts:88`. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n2. The secret is logged on failure: `client.ts:41`. The error path prints the whole request, headers included. Fix: drop the `Authorization` header before logging.\n\n**Should fix**\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.\n\n**For you to decide**\n1. **Run the backfill during the day?** It takes about six hours and doubles the vector store's load while it runs.\n   - (a) Nights only, over a week\n   - (b) Once, on a weekend\n   - Recommendation: (b) once, on a weekend.\n\n**Checked and fine**: migrations are reversible, the new endpoint checks the caller's team, no new dependencies.\n\n**Not checked**: behaviour under real traffic; only the load test would show it.","decisions":[{"n":1,"q":"Run the backfill during the day?","notes":"It takes about six hours and doubles the vector store's load while it runs.","options":[{"id":"a","label":"Nights only, over a week"},{"id":"b","label":"Once, on a weekend"}],"rec":"(b) once, on a weekend.","rec_id":"b"}],"reported_at":"2026-01-05T16:35:00.000Z","to":"Ana"},"acme/web#1295":{"key":"acme/web#1295","head":"1295a7c300000000000000000000000000000000","verdict":"Approve once fixed","event":"COMMENT","github":"Before merging:\n1. Retries can run forever. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.","slack":"Reviewed #1295: one thing to fix first, details on the PR.","report":"## web#1295: Billing: show tax on the invoice preview — Approve once fixed\n\nThe change is the right shape; a few things to fix before it goes in.\n\n**Must fix before merge**\n1. Retries can run forever: `deliver.ts:88`. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n\n**Checked and fine**: migrations are reversible, the new endpoint checks the caller's team, no new dependencies.\n\n**Not checked**: behaviour under real traffic; only the load test would show it.","decisions":[],"reported_at":"2026-01-05T15:50:00.000Z","to":"Ana"},"acme/api#479":{"key":"acme/api#479","head":"479a7c3000000000000000000000000000000000","verdict":"Comment, needs work","event":"REQUEST_CHANGES","github":"Before merging:\n1. Retries can run forever. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n2. The secret is logged on failure. The error path prints the whole request, headers included. Fix: drop the `Authorization` header before logging.\n\nWorth doing too:\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.\n2. No test covers a 429 with `Retry-After`. Add one beside the 500 case.\n3. `MAX_ATTEMPTS` is read on every call: read it once at start-up.","slack":"Reviewed #479: 2 things to fix first, details on the PR.","report":"## api#479: Rate-limit the public search endpoint — Comment, needs work\n\nThe change is the right shape; a few things to fix before it goes in.\n\n**Must fix before merge**\n1. Retries can run forever: `deliver.ts:88`. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n2. The secret is logged on failure: `client.ts:41`. The error path prints the whole request, headers included. Fix: drop the `Authorization` header before logging.\n\n**Should fix**\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.\n2. No test covers a 429 with `Retry-After`. Add one beside the 500 case.\n3. `MAX_ATTEMPTS` is read on every call: read it once at start-up.\n\n**Checked and fine**: migrations are reversible, the new endpoint checks the caller's team, no new dependencies.\n\n**Not checked**: behaviour under real traffic; only the load test would show it.","decisions":[],"reported_at":"2026-01-05T14:00:00.000Z","to":"Tomás"},"acme/docs#85":{"key":"acme/docs#85","head":"85a7c30000000000000000000000000000000000","verdict":"Comment, needs work","event":"REQUEST_CHANGES","github":"Before merging:\n1. Retries can run forever. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.","slack":"Reviewed #85: one thing to fix first, details on the PR.","report":"## docs#85: Explain SSO setup for Okta — Comment, needs work\n\nThe change is the right shape; a few things to fix before it goes in.\n\n**Must fix before merge**\n1. Retries can run forever: `deliver.ts:88`. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n\n**Checked and fine**: migrations are reversible, the new endpoint checks the caller's team, no new dependencies.\n\n**Not checked**: behaviour under real traffic; only the load test would show it.","decisions":[],"reported_at":"2026-01-05T02:00:00.000Z","to":"Ana"},"acme/docs#88":{"key":"acme/docs#88","head":"88a7c30000000000000000000000000000000000","verdict":"Approve","event":"APPROVE","github":"Looks good, thanks.","slack":"Reviewed #88: approved, thanks!","report":"## docs#88: Document the webhook retry policy — Approve\n\nSmall and careful; it does what the description says.\n\n**Checked and fine**: migrations are reversible, the new endpoint checks the caller's team, no new dependencies.\n\n**Not checked**: behaviour under real traffic; only the load test would show it.","decisions":[],"reported_at":"2026-01-05T12:00:00.000Z","to":"Jun"},"acme/api#471":{"key":"acme/api#471","head":"471a7c3000000000000000000000000000000000","verdict":"Approve","event":"APPROVE","github":"Looks good, thanks.","slack":"Reviewed #471: approved, thanks!","report":"## api#471: Drop the legacy v1 token format — Approve\n\nSmall and careful; it does what the description says.\n\n**Checked and fine**: migrations are reversible, the new endpoint checks the caller's team, no new dependencies.\n\n**Not checked**: behaviour under real traffic; only the load test would show it.","decisions":[],"reported_at":"2026-01-05T16:00:00.000Z","to":"Priya"},"acme/api#488":{"key":"acme/api#488","head":"488b41e000000000000000000000000000000000","verdict":"Approve once fixed","event":"COMMENT","github":"Before merging:\n1. Retries can run forever. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n\nWorth doing too:\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.","slack":"","report":"## api#488: Encrypt webhook secrets at rest — Approve once fixed\n\nThe change is the right shape; a few things to fix before it goes in.\n\n**Must fix before merge**\n1. Retries can run forever: `deliver.ts:88`. A receiver that always answers 500 is retried every backoff step with no cap, so one dead endpoint holds a worker. Fix: stop after the configured attempts and mark the delivery failed.\n\n**Should fix**\n1. The jitter is fixed at 100 ms: `backoff.ts:12`. Spread it with the delay so retries from one outage don't line up.\n\n**Checked and fine**: migrations are reversible, the new endpoint checks the caller's team, no new dependencies.\n\n**Not checked**: behaviour under real traffic; only the load test would show it.","decisions":[],"reported_at":"2026-01-05T16:00:00.000Z","to":null}}), acts = {};
+  var real = window.fetch.bind(window);
+  function now() { return new Date().toISOString(); }
+  function touch() { data.updated = now(); data.mine_at = data.updated; }
+  function later(ms, f) { setTimeout(function () { f(); touch(); }, ms); }
+  function row(key) { return data.rows.filter(function (r) { return r.key === key; })[0]; }
+  function own(key) { return data.mine.filter(function (o) { return o.key === key; })[0]; }
+  function act(key, kind, a) { (acts[key] = acts[key] || {})[kind] = Object.assign({ key: key, kind: kind, at: now() }, a); }
+  function newHead(o) { o.head_sha = (Math.random().toString(16).slice(2) + "0".repeat(40)).slice(0, 40); o.head = o.head_sha.slice(0, 7); }
+  function merged(keys) {
+    data.mine = data.mine.filter(function (o) { return keys.indexOf(o.key) < 0; });
+    data.stacks = data.stacks.filter(function (g) { return !g.keys.some(function (k) { return keys.indexOf(k) >= 0; }); });
+  }
+  var AFTER = { APPROVE: ["approved", "You approved"], COMMENT: ["commented", "You commented"], REQUEST_CHANGES: ["changes", "You asked for changes"] };
+  var POST = {
+    review: function (b) {
+      var r = row(b.key) || own(b.key), url = r.url + "#pullrequestreview-demo";
+      act(b.key, "review", { head: b.head, event: b.event, status: "posted", url: url });
+      if (row(b.key)) later(1500, function () {
+        r.status = AFTER[b.event][0]; r.status_label = AFTER[b.event][1]; r.since = now();
+        r.mine = r.status === "changes" ? "changes requested" : r.status; r.mine_head = r.head;
+      });
+      return { status: "posted", url: url, event: b.event };
+    },
+    slack: function (b) {
+      var p = prepared[b.key] || {};
+      act(b.key, "slack", { status: "queued", to: p.to });
+      setTimeout(function () { acts[b.key].slack.status = "sent"; acts[b.key].slack.at = now(); }, 4000);
+      return { status: "queued" };
+    },
+    calls: function (b) {
+      var r = row(b.key);
+      act(b.key, "calls", { head: b.head, status: "queued" });
+      later(9000, function () {
+        var p = prepared[b.key];
+        r.status = "ready"; r.status_label = "Ready for you"; r.decide = 0; r.reviewed_at = now(); r.calls = null;
+        if (p) {
+          p.decisions = []; p.reported_at = now();
+          p.report = p.report.replace(/\*\*For you to decide\*\*[\s\S]*?\n\n/, "**Your calls**: written into the review below.\n\n");
+          p.github += "\n\nOn the open questions: " + (b.calls || []).map(function (c, i) {
+            return (i + 1) + ". " + (c.note || (c.pick ? "option (" + c.pick + ")" : "your call"));
+          }).join("; ") + ".";
+        }
+        acts[b.key].calls.status = "done";
+      });
+      return { status: "queued" };
+    },
+    merge: function (b) { later(2500, function () { merged([b.key]); }); return { status: "merged" }; },
+    update: function (b) {
+      var o = own(b.key);
+      later(4000, function () {
+        newHead(o); o.behind = false; o.conflicts = false;
+        o.why = o.why.filter(function (w) { return !/^Behind /.test(w); });
+        if (!o.why.length && !o.group) { o.status = "merge"; o.can_merge = true; o.ready = true; }
+      });
+      return { status: "updated" };
+    },
+    fix: function (b) {
+      var o = own(b.key);
+      later(3000, function () { o.status = "fixing"; o.fix = { status: "sent", at: now(), head: o.head_sha }; });
+      return { status: "queued" };
+    },
+    ask: function (b) { var o = own(b.key); later(2000, function () { o.status = "reviewing"; o.ask = "queued"; }); return { status: "queued" }; },
+    group: function (b) {
+      var g = data.stacks.filter(function (s) { return s.id === b.id; })[0];
+      if (b.job === "merge") later(6000, function () { merged(g.keys); });
+      else later(3000, function () { g.keys.forEach(function (k) { var o = own(k); o.status = "fixing"; o.fix = { status: "sent", at: now(), head: o.head_sha }; }); });
+      return { status: "queued" };
+    },
+    release: function () { return { status: "released" }; },
+    check: function () { data.check_started = now(); later(5000, function () { data.last_poll = now(); }); return { at: now() }; }
+  };
+  function reply(code, body) {
+    return Promise.resolve(new Response(JSON.stringify(body), { status: code, headers: { "Content-Type": "application/json" } }));
+  }
+  window.fetch = function (input, opts) {
+    var url = new URL(typeof input === "string" ? input : input.url, location.href);
+    if (url.origin !== location.origin) return real(input, opts);
+    if (/\/data\.json$/.test(url.pathname)) return reply(200, data);
+    var m = url.pathname.match(/\/api\/(\w+)$/);
+    if (!m) return real(input, opts);
+    var name = m[1], body = opts && opts.body ? JSON.parse(opts.body) : null;
+    return new Promise(function (ok) { setTimeout(ok, 350 + Math.random() * 400); }).then(function () {
+      if (name === "actions") return reply(200, { actions: acts });
+      if (name === "prepared") {
+        var p = prepared[url.searchParams.get("key")];
+        return p ? reply(200, p) : reply(404, { error: "No review of this pull request yet." });
+      }
+      if (!body || !POST[name]) return reply(404, { error: "Not found." });
+      return reply(200, POST[name](body));
+    });
+  };
+  window.__DEMO_DATA__ = data;
+  document.addEventListener("DOMContentLoaded", function () {
+    var bar = document.createElement("div");
+    bar.className = "demo-bar";
+    bar.innerHTML = "<span><b>Demo.</b> Made-up people and repos. The buttons work, but nothing leaves this page.</span>";
+    var agent = document.createElement("button");
+    agent.className = "plain";
+    agent.textContent = "Let an agent merge something";
+    agent.addEventListener("click", function () {
+      var a = window.reviewAgent;
+      var b = a && a.snapshot().filter(function (c) { return c.component === "button" && c.confirm && /^Squash and merge /.test(c.label || ""); })[0];
+      if (!b) { agent.textContent = "Nothing left to merge; reset the demo"; return; }
+      a.act({ steps: [{ ref: b.label, action: "press" }] }).then(function (r) {
+        agent.textContent = r.ok ? "The agent merged it, with your OK" : "You said no, so the agent couldn't";
+        setTimeout(function () { agent.textContent = "Let an agent merge something"; }, 4000);
+      });
+    });
+    var reset = document.createElement("button");
+    reset.className = "plain";
+    reset.textContent = "Reset the demo";
+    reset.addEventListener("click", function () {
+      try { Object.keys(localStorage).forEach(function (k) { if (/^rw-/.test(k)) localStorage.removeItem(k); }); } catch (e) {}
+      location.hash = ""; location.reload();
+    });
+    var btns = document.createElement("span");
+    btns.className = "demo-acts";
+    btns.append(agent, reset);
+    bar.append(btns);
+    document.body.prepend(bar);
+  });
+})();
+</script>
+<script src="ui-sdk.js?v=demo"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 class="name">Review Desk</h1>
+    <div class="topr">
+      <div class="fresh" id="check"></div>
+      <div class="fresh" id="fresh"></div>
+    </div>
+  </header>
+  <div class="stale" id="stale" role="alert" hidden></div>
+  <div class="hero" id="hero"></div>
+
+  <div class="layout">
+    <aside class="people" aria-labelledby="people-h">
+      <h2 id="scope-h">Filter and sort</h2>
+      <div class="scope" id="scope" role="group" aria-labelledby="scope-h"></div>
+      <h2 id="people-h">Open, by person</h2>
+      <div id="who"></div>
+      <p class="note">One mark per open pull request: square needs you, ring with the reviewer, diamond waiting on
+        the author, dot approved.</p>
+    </aside>
+    <main>
+      <!-- Sections as tabs (UI SDK). All holds every section; picking one moves it back to its own panel (tabs()). -->
+      <ui-tabs id="tabs" class="tabs-root" default-value="all">
+        <ui-tabs-list class="tabs" id="tabs-list" aria-label="Sections"></ui-tabs-list>
+        <ui-tabs-panel value="all" class="lanes" id="panel-all"></ui-tabs-panel>
+        <ui-tabs-panel value="need" class="lanes"><section class="lane" id="need" aria-label="Needs you"></section></ui-tabs-panel>
+        <ui-tabs-panel value="own" class="lanes"><section class="lane own" id="own" aria-label="Your pull requests"></section></ui-tabs-panel>
+        <ui-tabs-panel value="flight" class="lanes"><section class="lane" id="flight" aria-label="With the reviewer"></section></ui-tabs-panel>
+        <ui-tabs-panel value="stuck" class="lanes"><section class="lane" id="stuck" aria-label="Waiting on the author"></section></ui-tabs-panel>
+        <ui-tabs-panel value="ok" class="lanes"><section class="lane" id="ok" aria-label="Approved"></section></ui-tabs-panel>
+        <ui-tabs-panel value="background" class="lanes">
+          <ui-collapsible class="bg" id="background">
+            <ui-collapsible-trigger><button type="button" class="bg-t" id="bg-sum"></button></ui-collapsible-trigger>
+            <ui-collapsible-panel><div class="rows" id="bg-rows"></div></ui-collapsible-panel>
+          </ui-collapsible>
+        </ui-tabs-panel>
+      </ui-tabs>
+    </main>
+    <footer class="foot">
+      <p class="note">One thing posts without you: when a review has something to fix, no decisions for you and
+        isn't "Do not merge", it goes to the author as a comment labelled as an automated first pass (should-fix
+        points alone only on the first round), and comes to you once nothing must be fixed or the author re-requests
+        your review. Everything else waits until you press Post review or Slack reply and confirm the text,
+        which you can edit first. Both act as you. Open in T3 Code opens the thread in the desktop app; its menu opens it in the server's
+        T3 web app in the browser instead (tailnet only). The watcher looks for new requests every 30 minutes;
+        Check now starts it early, and new reviews show up a few minutes later.</p>
+    </footer>
+  </div>
+</div>
+
+<script id="data" type="application/json">null</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = window.__DEMO_DATA__ || {}, PENDING = null;
+  var ROWS = Array.isArray(DATA.rows) ? DATA.rows : [];
+  var POSTED = {};
+  var AFTER = { COMMENT: ["commented", "You commented"], APPROVE: ["approved", "You approved"],
+    REQUEST_CHANGES: ["changes", "You asked for changes"], calls: ["calls", "Your calls are with the reviewer"] };
+  function overlay() {
+    var updated = new Date(DATA.updated).getTime();
+    ROWS.forEach(function (r) {
+      var p = POSTED[r.key];
+      if (!p) return;
+      if (updated - new Date(p.at).getTime() > 45000) { delete POSTED[r.key]; return; }
+      if (p.head !== r.head_sha) return;
+      r.status = AFTER[p.what][0]; r.status_label = AFTER[p.what][1]; r.since = p.at;
+      if (p.what === "calls") r.calls = "queued";
+      else { r.mine = AFTER[p.what][0] === "changes" ? "changes requested" : AFTER[p.what][0]; r.mine_head = r.head; }
+    });
+  }
+  var LANE = {
+    ready: "need", calls: "flight", stalled: "flight", reviewing: "flight", queued: "flight", first_pass_due: "flight", moved_auto: "flight",
+    first_pass: "stuck", changes: "stuck", commented: "stuck", waiting: "stuck", moved: "stuck", approved: "ok",
+    done: "back", handled: "back", merged: "back", closed: "back"
+  };
+  var RANK = {
+    ready: 0, stalled: 1, calls: 2, first_pass_due: 2, moved_auto: 2, reviewing: 3, queued: 4, first_pass: 5, changes: 5,
+    commented: 6, moved: 7, waiting: 8, approved: 9, done: 10, handled: 11, merged: 12, closed: 13
+  };
+  var LEVEL = { "Approve": 1, "Approve once fixed": 2, "Comment, needs work": 3, "Do not merge": 4 };
+  var STALE_MS = 5 * 60 * 1000;
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var state = { person: store.get("rw-person") || null, org: store.get("rw-org") || null,
+    repo: store.get("rw-repo") || null, agent: store.get("rw-agent") || null, sort: store.get("rw-sort") || "", compose: null };
+  var ACTS = {}, ACTS_ERR = null;
+  var EVENT_LABEL = { APPROVE: "Approve", COMMENT: "Comment", REQUEST_CHANGES: "Request changes" };
+  var API = "/reviews/api/";
+  function api(path, body) {
+    var opts = { method: body ? "POST" : "GET", headers: { "X-Review-Watch": "1" }, cache: "no-store", credentials: "same-origin" };
+    if (body) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+    return fetch(API + path, opts).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (j) {
+        if (!res.ok) throw new Error(j.error || ("The server answered " + res.status + "; nothing was posted."));
+        return j;
+      });
+    });
+  }
+  function loadActs() {
+    return api("actions").then(function (j) { ACTS = j.actions || {}; ACTS_ERR = null; },
+      function (e) { ACTS_ERR = e.message; });
+  }
+  var $ = function (id) { return document.getElementById(id); };
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  }
+  function lane(r) { return LANE[r.status] || "back"; }
+  function githubUrl(u) { return typeof u === "string" && /^https:\/\/github\.com\/[\w.\/#-]+$/.test(u) ? u : null; }
+  function threadUrl(u) { return typeof u === "string" && /^t3code:\/\/threads\/[\w%.-]+\/[\w%.-]+$/.test(u) ? u : null; }
+  function threadWebUrl(u) { return typeof u === "string" && /^https:\/\/agents\.example\.com\/threads\/[\w%.-]+\/[\w%.-]+$/.test(u) ? u : null; }
+  function span(iso) {
+    var t = iso ? new Date(iso).getTime() : NaN;
+    if (isNaN(t)) return "";
+    var s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 90) return "1 min";
+    if (s < 5400) return Math.round(s / 60) + " min";
+    if (s < 129600) return Math.round(s / 3600) + " h";
+    return Math.round(s / 86400) + " d";
+  }
+  function when(iso, suffix) {
+    var s = span(iso);
+    if (!s) return null;
+    var t = el("time", null, s + (suffix || ""));
+    t.dateTime = iso;
+    t.title = new Date(iso).toLocaleString();
+    return t;
+  }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function orgOf(r) { return String(r.key || "").split("/")[0]; }
+  function repoOf(r) { return String(r.key || "").split("#")[0]; }
+  function inScope(r) {
+    return (!state.org || orgOf(r) === state.org) && (!state.repo || repoOf(r) === state.repo) && byAgent(r);
+  }
+  function byAgent(r) {
+    if (!state.agent) return true;
+    return state.agent === NO_AGENT ? !r.agent : r.agent === state.agent;
+  }
+  var NO_AGENT = "-";
+  function agentName() {
+    if (!state.agent) return "";
+    return state.agent === NO_AGENT ? "not opened by an agent" : "opened by " + state.agent;
+  }
+  function scoped(rows) { return rows.filter(inScope); }
+  function mine() {
+    var rows = scoped(ROWS);
+    return state.person ? rows.filter(function (r) { return r.person === state.person; }) : rows;
+  }
+  function scopeName() { return state.repo || state.org || ""; }
+  function scopeWords() {
+    return (scopeName() ? " in " + scopeName() : "") + (state.agent ? " (" + agentName() + ")" : "");
+  }
+  function scopeBox() {
+    var box = $("scope");
+    if (!box) return;
+    var all = ROWS.concat(Array.isArray(DATA.mine) ? DATA.mine : []);
+    var orgs = {}, repos = {}, agents = {}, people = 0;
+    all.forEach(function (r) {
+      var o = orgOf(r), rp = repoOf(r);
+      if (!o || !rp) return;
+      orgs[o] = (orgs[o] || 0) + 1;
+      if (!state.org || o === state.org) repos[rp] = (repos[rp] || 0) + 1;
+      if ((!state.org || o === state.org) && (!state.repo || rp === state.repo)) {
+        if (r.agent) agents[r.agent] = (agents[r.agent] || 0) + 1; else people += 1;
+      }
+    });
+    var sig = JSON.stringify([orgs, repos, agents, people, state.org, state.repo, state.agent, state.sort]);
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    var focused = box.contains(document.activeElement) && document.activeElement.closest("ui-select");
+    var focusId = focused && focused.id;
+    box.textContent = "";
+    function select(id, label, any, counts, value, set) {
+      var opts = [["*", any]].concat(Object.keys(counts).sort(function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); }).map(function (k) {
+        return [k, (id === "scope-repo" && state.org ? k.split("/")[1] : k) + " (" + counts[k] + ")"];
+      }));
+      if (value && !counts[value]) opts.push([value, value + " (0)"]);
+      box.append(uiSelect(id, label, opts, value || "*", function (v) { set(v && v !== "*" ? v : null); render(); }));
+    }
+    select("scope-org", "Organization", "All organizations", orgs, state.org, function (v) {
+      state.org = v;
+      if (v && state.repo && state.repo.split("/")[0] !== v) state.repo = null;
+      store.set("rw-org", v || ""); store.set("rw-repo", state.repo || "");
+    });
+    select("scope-repo", "Repository", "All repositories", repos, state.repo, function (v) {
+      state.repo = v;
+      if (v) state.org = v.split("/")[0];
+      store.set("rw-repo", v || ""); store.set("rw-org", state.org || "");
+    });
+    var names = Object.keys(agents).sort();
+    if (names.length || state.agent) {
+      var opts = [["*", "Anyone"]].concat(names.map(function (k) { return [k, k + " (" + agents[k] + ")"]; }));
+      if (state.agent && state.agent !== NO_AGENT && !agents[state.agent]) opts.push([state.agent, state.agent + " (0)"]);
+      opts.push([NO_AGENT, (names.length === 1 ? "Not " + names[0] : "No agent") + " (" + people + ")"]);
+      box.append(uiSelect("scope-agent", "Opened by", opts, state.agent || "*", function (v) {
+        state.agent = v && v !== "*" ? v : null; store.set("rw-agent", state.agent || ""); render();
+      }));
+    }
+    box.append(uiSelect("scope-sort", "Sort pull requests", SORTS.map(function (o) { return [o[0] || "*", o[1]]; }), state.sort || "*",
+      function (v) { state.sort = v === "*" ? "" : v; store.set("rw-sort", state.sort); render(); }));
+    if (state.org || state.repo || state.agent) {
+      box.append(uiButton("Show everything", "plain clear", function () {
+        state.org = state.repo = state.agent = null; store.set("rw-org", ""); store.set("rw-repo", ""); store.set("rw-agent", ""); render();
+        var s0 = document.querySelector("#scope-org button"); if (s0) s0.focus();
+      }, { name: "Show every organization, repository and opener" }));
+    }
+    if (focusId) { var f = document.querySelector("#" + focusId + " ui-select-trigger button"); if (f) f.focus(); }
+  }
+  var SORTS = [["", "Most urgent first"], ["newest", "Newest first"], ["oldest", "Oldest first"],
+    ["pushed", "Last pushed first"], ["smallest", "Smallest first"], ["largest", "Largest first"], ["repo", "By repository"]];
+  function time(iso) { var t = iso ? Date.parse(iso) : NaN; return isNaN(t) ? null : t; }
+  function size(r) { return typeof r.additions === "number" ? r.additions + (r.deletions || 0) : null; }
+  function sortKey(r) {
+    switch (state.sort) {
+      case "newest": case "oldest": return time(r.created_at);
+      case "pushed": return time(r.pushed_at);
+      case "smallest": case "largest": return size(r);
+      case "repo": return String(r.key || "").split("#")[0].toLowerCase();
+    }
+    return null;
+  }
+  function sorted(items, keyOf) {
+    if (!state.sort) return items;
+    var desc = state.sort === "newest" || state.sort === "pushed" || state.sort === "largest";
+    return items.map(function (it, i) { return { it: it, i: i, k: sortKey(keyOf ? keyOf(it) : it) }; }).sort(function (a, b) {
+      if (a.k === b.k) return state.sort === "repo" ? (keyOf ? keyOf(a.it) : a.it).n - (keyOf ? keyOf(b.it) : b.it).n || a.i - b.i : a.i - b.i;
+      if (a.k == null) return 1;
+      if (b.k == null) return -1;
+      return (a.k < b.k ? -1 : 1) * (desc ? -1 : 1);
+    }).map(function (x) { return x.it; });
+  }
+  function inLane(rows, name) {
+    return sorted(rows.filter(function (r) { return lane(r) === name; })
+      .sort(function (a, b) { return (RANK[a.status] || 0) - (RANK[b.status] || 0); }));
+  }
+
+  function fresh() {
+    var box = $("fresh"), warn = $("stale");
+    box.textContent = "";
+    var t = DATA.updated ? new Date(DATA.updated).getTime() : NaN;
+    if (isNaN(t)) { box.textContent = "No data yet"; warn.hidden = true; return; }
+    var old = Date.now() - t > STALE_MS;
+    warn.hidden = !old;
+    if (old) {
+      warn.textContent = "";
+      var msg = el("div", null, "This page is " + span(DATA.updated) + " old.");
+      msg.append(el("span", null, "It rebuilds every minute, so the renderer on the server has stopped. What you see may be wrong."));
+      warn.append(msg, uiButton("Reload", "plain", function () { location.reload(); }, { name: "Reload the page" }));
+      box.append("Last built " + new Date(t).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }));
+      return;
+    }
+    box.append(el("span", "dot"), "Updated " + span(DATA.updated) + " ago");
+    box.append(uiButton("Reload", "plain", function () { location.reload(); }, { name: "Reload the page" }));
+  }
+
+  function hero(rows) {
+    var box = $("hero");
+    box.textContent = "";
+    var need = inLane(rows, "need").length, flight = inLane(rows, "flight").length;
+    var stuck = inLane(rows, "stuck").length, ok = inLane(rows, "ok").length, back = inLane(rows, "back").length;
+    var broke = rows.filter(function (r) { return r.status === "stalled"; }).length;
+    var om = 0, of = 0;
+    if (!state.person) {
+      var own = ownRows(), inGroup = {};
+      ownGroups(own).forEach(function (x) {
+        x.members.forEach(function (o) { inGroup[o.key] = true; });
+        if (x.status === "merge") om += x.members.length;
+        else x.members.forEach(function (o) { if (o.status === "merge") om += 1; });
+      });
+      own.forEach(function (o) {
+        if (o.status === "fix") of += 1;
+        else if (o.status === "merge" && !inGroup[o.key]) om += 1;
+      });
+    }
+    var mineAct = om + of;
+    box.className = "hero" + (need || mineAct ? " on" : "");
+    var who = (state.person ? " from " + state.person : "") + scopeWords();
+    var text = el("div");
+    var say = !need && !mineAct ? "Nothing" + who + " needs you"
+      : !mineAct ? (need === 1 ? "review is" : "reviews are") + " ready for you" + who
+      : !need ? (mineAct === 1 ? "of your pull requests needs you" : "of your pull requests need you") + who
+      : "need you" + who + ": " + plural(need, "review", "reviews") + " and " + mineAct + " of your pull requests";
+    text.append(el("p", "say", say));
+    var ul = el("ul", "tally");
+    function item(n, label, href, cls, pip) {
+      var li = el("li"), a = el("a", cls);
+      a.href = href;
+      if (pip) a.append(el("span", "pip " + pip));
+      a.append(el("b", null, n), " " + label);
+      li.append(a);
+      ul.append(li);
+    }
+    if (broke) item(broke, broke === 1 ? "review may have broken" : "reviews may have broken", "#flight", "alarm");
+    var ready = inLane(rows, "need"), counted = ready.filter(function (r) { return r.decide != null; });
+    if (ready.length) {
+      var dsum = counted.reduce(function (n, r) { return n + r.decide; }, 0);
+      item(dsum, dsum === 1 ? "decision for you" : "decisions for you", "#need", dsum ? "need" : null);
+      if (counted.length < ready.length) {
+        ul.lastChild.firstChild.append(el("span", "quiet",
+          " (" + (ready.length - counted.length) + " older " + (ready.length - counted.length === 1 ? "review" : "reviews") + " not counted)"));
+      }
+    }
+    if (om) item(om, "of yours ready to merge", "#own", null, "ok");
+    if (of) item(of, "of yours " + (of === 1 ? "needs" : "need") + " changes", "#own", null, "stuck");
+    item(stuck, "waiting on the author", "#stuck", null, "stuck");
+    item(ok, "approved", "#ok", null, "ok");
+    item(flight, "with the reviewer", "#flight", null, "flight");
+    item(back, "done", "#background", null, "back");
+    text.append(ul);
+    box.append(el("div", "big", need + mineAct), text);
+  }
+
+  function people() {
+    var box = $("who");
+    var by = {}, names = [];
+    scoped(ROWS).forEach(function (r) {
+      if (!by[r.person]) { by[r.person] = { need: 0, flight: 0, stuck: 0, ok: 0, back: 0 }; names.push(r.person); }
+      by[r.person][lane(r)]++;
+    });
+    function open(c) { return c.need + c.flight + c.stuck + c.ok; }
+    names.sort(function (a, b) {
+      return by[b].need - by[a].need || open(by[b]) - open(by[a]) || String(a).localeCompare(String(b));
+    });
+    var all = { need: 0, flight: 0, stuck: 0, ok: 0, back: 0 };
+    names.forEach(function (p) { ["need", "flight", "stuck", "ok", "back"].forEach(function (k) { all[k] += by[p][k]; }); });
+    var sig = JSON.stringify([by, state.person]);
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    var hadFocus = box.contains(document.activeElement);
+    var group = el("ui-toggle-group", "who");
+    group.setAttribute("aria-label", "Show one person");
+    group.setAttribute("deselectable", "false");
+    group.setAttribute("orientation", "vertical");
+    [null].concat(names).forEach(function (p) {
+      var c = p === null ? all : by[p];
+      var t = el("ui-toggle"), b = el("button");
+      b.type = "button";
+      t.setAttribute("value", p === null ? "*" : p);
+      b.append(el("span", null, p === null ? "Everyone" : p));
+      var right = el("span", "right");
+      if (p !== null) {
+        var pips = el("span", "pips");
+        ["need", "flight", "stuck", "ok"].forEach(function (k) {
+          for (var i = 0; i < Math.min(c[k], 12); i++) pips.append(el("span", "pip " + k));
+        });
+        right.append(pips);
+      }
+      right.append(el("span", "n", open(c) ? open(c) + " open" : "none open"));
+      b.append(right);
+      b.setAttribute("aria-label", (p === null ? "Everyone" : p) + ": " + c.need + " need you, " + c.flight +
+        " with the reviewer, " + c.stuck + " waiting on the author, " + c.ok + " approved");
+      t.append(b);
+      group.append(t);
+    });
+    group.setAttribute("default-value", state.person || "*");
+    group.addEventListener("valuechange", function (e) {
+      var v = (e.detail.value || [])[0];
+      if (!v) return;
+      state.person = v === "*" ? null : v;
+      store.set("rw-person", state.person || "");
+      render();
+    });
+    box.textContent = "";
+    box.append(group);
+    if (hadFocus) { var f = group.querySelector('ui-toggle[value="' + (state.person || "*").replace(/"/g, "") + '"] button'); if (f) f.focus(); }
+  }
+
+  function meta(r, withPerson) {
+    var m = el("div", "meta");
+    m.append(el("span", "ref", r.repo + " #" + r.n));
+    if (r.on) m.append(el("span", "on", "stacked on #" + r.on));
+    if (r.stack) m.append(el("span", null, "GitHub stack, " + r.stack.pos + " of " + r.stack.size));
+    if (r.after && r.after.length) m.append(el("span", "on", "after " + r.after.map(function (n) { return "#" + n; }).join(", ")));
+    if (withPerson) m.append(el("span", null, r.person));
+    if (typeof r.additions === "number" && typeof r.deletions === "number") {
+      var s = el("span", "size");
+      s.append(el("span", "add", "+" + r.additions), " ", el("span", "del", "−" + r.deletions));
+      if (typeof r.files === "number") s.append(" in " + plural(r.files, "file", "files"));
+      m.append(s);
+    }
+    return m;
+  }
+  function titleLink(r) {
+    var p = el("p", "title"), url = githubUrl(r.url);
+    if (!url) { p.textContent = r.title; return p; }
+    var a = el("a", null, r.title);
+    a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    p.append(a);
+    return p;
+  }
+  function verdict(r, old) {
+    var lv = LEVEL[r.verdict];
+    if (!lv) return null;
+    var v = el("div", "verdict v" + lv + (old ? " old" : ""));
+    var meter = el("span", "meter");
+    meter.setAttribute("aria-hidden", "true");
+    for (var i = 1; i <= 4; i++) meter.append(el("i", i <= lv ? "f" : null));
+    v.append(meter, el("span", "label", (old ? "Was: " : "") + r.verdict));
+    if (r.must_fix != null || r.should_fix || r.decide) {
+      var f = el("span", "fix");
+      if (r.must_fix != null) f.append(el("b", null, r.must_fix), " must fix");
+      if (r.should_fix) f.append((r.must_fix != null ? ", " : ""), el("b", null, r.should_fix), " should fix");
+      if (r.decide) {
+        var dec = el("span", "dec");
+        dec.append(el("b", null, r.decide), " for you to decide");
+        f.append((r.must_fix != null || r.should_fix ? ", " : ""), dec);
+      }
+      v.append(f);
+    }
+    return v;
+  }
+  var REPORTS = {}, SHOWN = {};
+  function inline(p, line) {
+    line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/).forEach(function (part) {
+      var link = /^\[([^\]]+)\]\([^)\s]+\)$/.exec(part);
+      if (link) p.append(link[1]);
+      else if (/^\*\*[^*]+\*\*$/.test(part)) p.append(el("b", null, part.slice(2, -2)));
+      else if (/^`[^`]+`$/.test(part)) p.append(el("code", null, part.slice(1, -1)));
+      else if (part) p.append(part);
+    });
+  }
+  function md(box, text) {
+    var fence = false;
+    text.split("\n").forEach(function (line) {
+      if (/^```/.test(line)) { fence = !fence; return; }
+      if (fence) { box.append(el("p", null, line)); return; }
+      if (!line.trim()) { box.append(el("div", "gap")); return; }
+      var h = /^#{1,4}\s+(.*)$/.exec(line);
+      if (h) { var hp = el("p", "h"); inline(hp, h[1]); box.append(hp); return; }
+      var p = el("p", /^\s*([-*]|\d+\.)\s/.test(line) ? "li" : null);
+      inline(p, line);
+      box.append(p);
+    });
+  }
+  function reportToggle(r) {
+    if (!r.head_sha) return null;
+    var b = uiButton(SHOWN[r.key] ? "Hide report" : "Report", "plain", function () {
+      SHOWN[r.key] = !SHOWN[r.key];
+      var c = REPORTS[r.key];
+      if (SHOWN[r.key] && !(c && c.head === r.head_sha && c.text != null) && !(c && c.loading)) {
+        REPORTS[r.key] = { head: r.head_sha, loading: true };
+        api("prepared?key=" + encodeURIComponent(r.key)).then(function (info) {
+          REPORTS[r.key] = { head: info.head, text: info.report || "", at: info.reported_at };
+        }, function (e) { REPORTS[r.key] = { head: r.head_sha, error: e.message }; }).then(function () {
+          render();
+        });
+      }
+      render();
+    }, { name: "Report on " + r.repo + " #" + r.n, controls: "rep-" + r.n + "-" + r.repo, expanded: !!SHOWN[r.key] });
+    return b;
+  }
+  function reportPanel(r) {
+    if (!SHOWN[r.key] || !r.head_sha) return null;
+    var box = el("div", "report"), c = REPORTS[r.key] || {};
+    box.id = "rep-" + r.n + "-" + r.repo;
+    box.dataset.key = r.key;
+    box.tabIndex = 0;
+    box.setAttribute("role", "region");
+    box.setAttribute("aria-label", "Reviewer's report on " + r.repo + " #" + r.n);
+    if (c.error) box.append(el("p", "msg", c.error));
+    else if (c.text == null) box.append(el("p", "note", "Loading the report…"));
+    else if (!c.text) box.append(el("p", "note", "No report text found."));
+    else {
+      if (c.at) box.append(el("p", "note", "Latest report, on " + c.head.slice(0, 7) + ", " + span(c.at) + " ago"));
+      md(box, c.text);
+    }
+    return box;
+  }
+
+  function uiButton(label, cls, fn, o) {
+    o = o || {};
+    var w = el("ui-button"), b = el(o.href ? "a" : "button", cls);
+    if (o.href) {
+      b.href = o.href;
+      if (o.target) { b.target = o.target; b.rel = "noopener noreferrer"; }
+    } else b.type = "button";
+    if (label != null) b.append(label);
+    if (o.name) b.setAttribute("aria-label", o.name);
+    if (o.title) b.title = o.title;
+    if (o.controls) b.setAttribute("aria-controls", o.controls);
+    if (o.expanded != null) b.setAttribute("aria-expanded", String(!!o.expanded));
+    if (o.pressed != null) b.setAttribute("aria-pressed", String(!!o.pressed));
+    if (o.confirm) w.setAttribute("data-agent-confirm", o.confirm);
+    setOff(w, o.disabled);
+    w.append(b);
+    if (fn) w.addEventListener("action", function (e) { fn(e); });
+    w.btn = b;
+    return w;
+  }
+  function setOff(w, off) { if (off) w.setAttribute("disabled", ""); else w.removeAttribute("disabled"); }
+  function loading(b) {
+    var split = b.classList && b.classList.contains("split"), w = split ? b.firstChild : b, main = w.btn || w;
+    var t = split && b.querySelector("ui-menu-trigger");
+    if (t) t.setAttribute("disabled", "");
+    var sp = el("span", "spin");
+    sp.setAttribute("aria-hidden", "true");
+    main.prepend(sp);
+    main.classList.add("loading");
+    main.setAttribute("aria-busy", "true");
+    setOff(w, true);
+    return b;
+  }
+  function splitButton(label, cls, onMain, items, menuLabel, disabled, o) {
+    o = o || {};
+    var split = el("div", "split");
+    split.append(uiButton(label, cls, onMain, { name: o.name, title: o.title, confirm: o.confirm, disabled: disabled,
+      href: o.href }));
+    if (!items.length) return split;
+    var menu = el("ui-menu"), trig = el("ui-menu-trigger"), more = el("button", cls + " more");
+    more.type = "button";
+    more.append(el("span", null, "▾"));
+    more.firstChild.setAttribute("aria-hidden", "true");
+    more.setAttribute("aria-label", menuLabel);
+    if (disabled) trig.setAttribute("disabled", "");
+    trig.append(more);
+    var content = el("ui-menu-content", "menu");
+    content.setAttribute("align", "end");
+    content.setAttribute("side-offset", "4");
+    items.forEach(function (it, i) {
+      var mi = el("ui-menu-item");
+      if (it.href) {
+        mi.setAttribute("as-child", "");
+        var a = el("a", null, it.label);
+        a.href = it.href;
+        if (it.target) { a.target = it.target; a.rel = "noopener noreferrer"; }
+        mi.append(a);
+      } else {
+        mi.textContent = it.label;
+        mi.setAttribute("value", String(i));
+      }
+      if (it.confirm) mi.setAttribute("data-agent-confirm", it.confirm);
+      content.append(mi);
+    });
+    var queued = null;
+    function run() { var fn = queued; queued = null; if (fn) fn(); }
+    menu.addEventListener("action", function (e) {
+      var it = items[+e.detail.value];
+      if (!it || !it.fn) return;
+      queued = it.fn;
+      setTimeout(run, 400);
+    });
+    menu.addEventListener("openchangecomplete", function (e) { if (!e.detail.value) setTimeout(run, 0); });
+    menu.append(trig, content);
+    split.append(menu);
+    return split;
+  }
+  function menuOpen() { return !!document.querySelector("ui-menu[data-open], ui-select[data-open]"); }
+  function uiSelect(id, label, opts, value, onChange) {
+    var s = el("ui-select", "pick"), trig = el("ui-select-trigger"), tb = el("button", "pick-btn");
+    var content = el("ui-select-content", "menu");
+    s.id = id;
+    tb.type = "button";
+    tb.append(el("ui-select-value"), el("span", "caret", "▾"));
+    tb.lastChild.setAttribute("aria-hidden", "true");
+    trig.append(tb);
+    opts.forEach(function (o) { var it = el("ui-select-item", null, o[1]); it.setAttribute("value", o[0]); content.append(it); });
+    s.append(el("ui-select-label", "pick-label", label), trig, content);
+    s.setAttribute("default-value", value);
+    s.addEventListener("valuechange", function (e) { onChange(e.detail.value); });
+    return s;
+  }
+  function uiTextarea(name, value, rows, onInput, o) {
+    o = o || {};
+    var w = el("ui-textarea"), t = el("textarea");
+    t.rows = rows;
+    t.setAttribute("aria-label", name);
+    t.value = value || "";
+    if (value) w.setAttribute("default-value", value);
+    t.disabled = !!o.disabled;
+    if (o.placeholder) t.placeholder = o.placeholder;
+    w.append(t);
+    w.addEventListener("valuechange", function (e) { onInput(e.detail.value); });
+    w.area = t;
+    return w;
+  }
+  function uiRadios(name, opts, value, onChange, disabled) {
+    var g = el("ui-radio-group", "radios");
+    g.setAttribute("aria-label", name);
+    opts.forEach(function (o) {
+      var lab = el("label"), r = el("ui-radio", "radio");
+      r.setAttribute("value", o[0]);
+      r.append(el("ui-radio-indicator"));
+      lab.append(r, o[1]);
+      if (o[2]) lab.append(el("span", "hint", o[2]));
+      g.append(lab);
+    });
+    if (value) g.setAttribute("value", value);
+    if (disabled) g.setAttribute("disabled", "");
+    g.addEventListener("valuechange", function (e) { onChange(e.detail.value); });
+    return g;
+  }
+  function uiCheckbox(label, checked, onChange, disabled) {
+    var lab = el("label", "check"), c = el("ui-checkbox", "box"), mark = el("ui-checkbox-indicator", null, "✓");
+    mark.setAttribute("aria-hidden", "true");
+    c.append(mark);
+    if (checked) c.setAttribute("checked", "");
+    if (disabled) c.setAttribute("disabled", "");
+    c.addEventListener("checkedchange", function (e) { onChange(e.detail.value); });
+    lab.append(c, label);
+    return lab;
+  }
+  function uiCollapsible(open, head, name, cls, onChange) {
+    var c = el("ui-collapsible"), t = el("ui-collapsible-trigger"), b = el("button", cls), panel = el("ui-collapsible-panel");
+    b.type = "button";
+    b.append(head);
+    if (name) b.setAttribute("aria-label", name);
+    t.append(b);
+    if (open) c.setAttribute("open", "");
+    if (onChange) c.addEventListener("openchange", function (e) { onChange(e.detail.value); });
+    c.trigger = t; c.panel = panel; c.btn = b;
+    return c;
+  }
+  function actions(r, primary) {
+    var t = threadUrl(r.thread), w = threadWebUrl(r.thread_web);
+    if (!t) return null;
+    var box = el("div", "acts");
+    box.append(splitButton("Open in T3 Code", primary ? "go" : "plain", null,
+      w ? [{ label: "Open in browser", href: w, target: "_blank" }] : [], "More ways to open the review of " + r.repo + " #" + r.n,
+      false, { href: t, name: "Open the review of " + r.repo + " #" + r.n + " in T3 Code" }));
+    var rt = reportToggle(r);
+    if (rt) box.append(rt);
+    return box;
+  }
+  function yours(r) {
+    if (!r.mine) return null;
+    var p = el("p", "why");
+    p.append("You " + r.mine);
+    if (r.mine_head) {
+      p.append(" at ", el("span", "sha", r.mine_head));
+      if (r.gh_head && r.mine_head !== r.gh_head) p.append(", an older commit");
+    }
+    return p;
+  }
+
+  function did(cls, strong, rest, link) {
+    var p = el("p", "did" + (cls ? " " + cls : ""));
+    p.append(el("b", null, strong));
+    if (rest) p.append(" " + rest);
+    var u = githubUrl(link);
+    if (u) {
+      var a = el("a", null, "View");
+      a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer";
+      p.append(" ", a);
+    }
+    return p;
+  }
+  function postStatus(r, box) {
+    var a = ACTS[r.key] || {}, rv = a.review, sl = a.slack, fp = a.first_pass, cl = a.calls;
+    if (cl && cl.head === r.head_sha && r.status !== "calls" && Date.now() - new Date(cl.at).getTime() < 3600000) {
+      if (cl.status === "queued") box.append(did("warn", "Calls queued", "for the reviewer, " + span(cl.at) + " ago."));
+      else if (r.status === "ready") box.append(did(null, "Revised review", "with your calls, below."));
+    }
+    if (fp && fp.head === r.head_sha && fp.status === "failed") {
+      box.append(did("err", "First pass not posted:", (fp.why || "GitHub refused it") + ". It waits for you instead."));
+    }
+    if (rv && rv.head === r.head_sha) {
+      box.append(did(null, (EVENT_LABEL[rv.event] || "Review") + " posted", span(rv.at) + " ago.", rv.url));
+    }
+    if (sl) {
+      var ago = span(sl.at);
+      if (sl.status === "sent") box.append(did(null, "Slack reply sent", "to " + (sl.to || "the author") + ", " + ago + " ago."));
+      else if (sl.status === "failed") box.append(did("err", "Slack reply failed", ago + " ago. Open the relay thread on the server to see why."));
+      else box.append(did("warn", "Slack reply " + (sl.status === "sending" ? "sending" : "queued"),
+        (Date.now() - new Date(sl.at).getTime() > 600000 ? "for " + ago + "; the relay may be stuck." : ago + " ago.")));
+    }
+  }
+  function answered(c) {
+    return c.calls.filter(function (k) { return k.pick || k.note.trim(); }).length;
+  }
+  function calls(r, c, sync) {
+    var ds = c.info.decisions, box = el("section", "calls");
+    box.setAttribute("aria-label", "Your calls");
+    var head = el("p", "what");
+    head.append(el("b", null, plural(ds.length, "decision", "decisions") + " for you."),
+      " Answer them and they go back to the reviewer, which rewrites the review around your calls. Leave one blank"
+      + " and it stays open. Or post without answering.");
+    box.append(head);
+    ds.forEach(function (d, i) {
+      var k = c.calls[i], f = el("fieldset", "call");
+      f.append(el("legend", null, d.n + ". " + d.q));
+      if (d.options.length) {
+        var opts = el("ui-toggle-group", "opts");
+        opts.setAttribute("aria-label", "Your pick for decision " + d.n);
+        d.options.forEach(function (o) {
+          var t = el("ui-toggle"), b = el("button", null, "(" + o.id + ") " + o.label);
+          b.type = "button";
+          if (o.id === d.rec_id) b.append(el("span", "hint", "recommended"));
+          t.setAttribute("value", o.id);
+          t.append(b);
+          opts.append(t);
+        });
+        if (k.pick) opts.setAttribute("default-value", k.pick);
+        if (c.busy) opts.setAttribute("disabled", "");
+        opts.addEventListener("valuechange", function (e) { k.pick = (e.detail.value || [])[0] || null; sync(); });
+        f.append(opts);
+      }
+      if (d.rec) f.append(el("p", "rec", "Reviewer recommends: " + d.rec));
+      if (d.notes) {
+        var det = uiCollapsible(!!k.open, "Reviewer's notes", "Reviewer's notes on decision " + d.n, "notes-t",
+          function (v) { k.open = v; }), notes = el("div", "report");
+        det.classList.add("notes");
+        md(notes, d.notes);
+        det.panel.append(notes);
+        det.append(det.trigger, det.panel);
+        f.append(det);
+      }
+      f.append(uiTextarea("Your answer to decision " + d.n, k.note, 2, function (v) { k.note = v; sync(); },
+        { disabled: c.busy, placeholder: d.options.length ? "Add to your pick, or answer in your own words" : "Your answer" }));
+      box.append(f);
+    });
+    return box;
+  }
+  function compose(r, kind, box) {
+    var c = state.compose;
+    var wrap = el("div", "compose");
+    var what = el("p", "what", "Loading what the reviewer prepared…");
+    var pr = r.repo + " #" + r.n;
+    var aw = uiTextarea(kind === "review" ? "GitHub review text for " + pr : "Slack reply text for " + pr, c.text, kind === "review" ? 10 : 4,
+      function (v) { c.text = v; }, { disabled: !c.info });
+    var area = aw.area;
+    var GO_LABEL = { COMMENT: "Post comment", APPROVE: "Approve", REQUEST_CHANGES: "Request changes" };
+    var GO_CONFIRM = { COMMENT: "Posts this review comment on " + pr + " to GitHub as you",
+      APPROVE: "Approves " + pr + " on GitHub as you", REQUEST_CHANGES: "Requests changes on " + pr + " on GitHub as you" };
+    var go = uiButton(kind === "review" ? (GO_LABEL[c.event] || "Post review") : "Send in Slack", "go", function () { press(); },
+      { disabled: !c.info || c.busy });
+    var pick = null;
+    if (kind === "review" && c.info) {
+      pick = el("fieldset", "event");
+      pick.append(el("legend", null, "What the review does"),
+        uiRadios("What the review of " + pr + " does", [["COMMENT", "Comment"], ["APPROVE", "Approve"],
+          ["REQUEST_CHANGES", "Request changes"]].map(function (o) { return [o[0], o[1], o[0] === c.info.event ? "suggested" : null]; }),
+          c.event, function (v) { c.event = v; sync(); }, c.busy));
+    }
+    var ds = kind === "review" && c.info && c.info.decisions && c.info.decisions.length ? c.info.decisions : null;
+    var sendNote = el("p", "what"), count = el("span", "count");
+    sendNote.append("Your calls, and any edits to the text below, go to the reviewer's thread with the next watcher run",
+      " (started now if it hasn't run in the last 5 minutes). Its new review comes back here for you to post, usually",
+      " within 15 minutes.");
+    function sending() { return !!ds && answered(c) > 0; }
+    function sync() {
+      if (kind !== "review") {
+        go.setAttribute("data-agent-confirm", "Sends this reply" + (c.info && c.info.to ? " to " + c.info.to : "") + " in your Slack DM, as you");
+        return;
+      }
+      go.btn.textContent = sending() ? "Send to the reviewer" : (GO_LABEL[c.event] || "Post review");
+      go.setAttribute("data-agent-confirm", sending() ? "Sends your calls on " + pr + " to the reviewer, which rewrites its review"
+        : GO_CONFIRM[c.event] || "Posts this review on " + pr + " to GitHub as you");
+      if (pick) pick.hidden = sending();
+      sendNote.hidden = !sending();
+      if (ds) count.textContent = answered(c) + " of " + ds.length + " answered";
+    }
+    if (ds && !c.calls) c.calls = ds.map(function () { return { pick: null, note: "", open: false }; });
+    var cancel = uiButton("Cancel", "plain", function () { state.compose = null; if (PENDING) apply(PENDING); else render(); },
+      { name: "Cancel the " + (kind === "review" ? "review" : "Slack reply") + " for " + pr });
+    var msg = el("p", "msg", c.error || "");
+    msg.setAttribute("role", "status");
+    if (c.info) {
+      what.textContent = "";
+      if (kind === "review") {
+        what.append("Posts to GitHub as you, on ", el("span", "sha", c.info.head.slice(0, 7)),
+          ". Verdict ", el("b", null, c.info.verdict), " suggests ", el("b", null, EVENT_LABEL[c.info.event] || c.info.event),
+          ". Approve posts the text with the approval and may be left empty. Refused if new commits landed since.");
+      } else if (c.info.to) {
+        what.append("Sends as you to ", el("b", null, c.info.to), " in your Slack DM with them, within about a minute.");
+      } else {
+        what.textContent = "The author isn't on the allowlist, so there is no DM to send this to.";
+        setOff(go, true);
+      }
+      if (!area.value) area.placeholder = "The reviewer didn't prepare one. Write it here.";
+      var prev = (ACTS[r.key] || {}).slack;
+      if (kind === "slack" && prev && prev.status === "sent" && !msg.textContent) {
+        msg.textContent = "You already sent a reply for this pull request " + span(prev.at) + " ago.";
+      }
+    }
+    function press() {
+      if (!c.info || c.busy) return;
+      c.busy = true; c.error = null; render();
+      var req = sending() ? api("calls", { key: r.key, head: c.info.head, text: c.text,
+          calls: c.calls.map(function (k) { return { pick: k.pick, note: k.note }; }) })
+        : kind === "review" ? api("review", { key: r.key, head: c.info.head, body: c.text, event: c.event })
+        : api("slack", { key: r.key, text: c.text });
+      var what = sending() ? "calls" : kind === "review" ? c.event : null;
+      req.then(function () {
+        if (what) {
+          POSTED[r.key] = { at: new Date().toISOString(), head: c.info.head, what: what };
+          overlay();
+          setTimeout(refresh, 20000);
+        }
+        state.compose = null;
+        return loadActs().then(function () { if (PENDING) apply(PENDING); });
+      }).catch(function (e) {
+        c.busy = false; c.error = e.message;
+      }).then(render);
+    }
+    var acts = el("div", "acts");
+    acts.append(go, cancel);
+    if (ds) acts.append(count);
+    wrap.append(what);
+    if (ds) wrap.append(calls(r, c, sync));
+    if (pick) wrap.append(pick);
+    wrap.append(aw);
+    if (ds) wrap.append(sendNote);
+    wrap.append(acts, msg);
+    sync();
+    box.append(wrap);
+    if (!c.info && !c.loading && !c.error) {
+      c.loading = true;
+      api("prepared?key=" + encodeURIComponent(r.key)).then(function (info) {
+        if (state.compose !== c) return;
+        c.info = info;
+        c.event = info.event;
+        c.text = kind === "review" ? info.github : info.slack;
+        REPORTS[r.key] = { head: info.head, text: info.report, at: info.reported_at };
+      }, function (e) { c.error = e.message; }).then(function () { c.loading = false; if (state.compose === c) render(); });
+    }
+    if (c.focus && c.info) {
+      c.focus = false;
+      setTimeout(function () { (wrap.querySelector(".call button, .call textarea") || area).focus(); }, 0);
+    }
+  }
+  function post(r) {
+    if (!r.head_sha || !/^(ready|first_pass|done|approved|changes|commented)$/.test(r.status)) return null;
+    var box = el("div", "post");
+    postStatus(r, box);
+    if (ACTS_ERR) box.append(did("err", "Buttons unavailable:", ACTS_ERR));
+    var c = state.compose;
+    if (c && c.key === r.key) { compose(r, c.kind, box); return box; }
+    var a = ACTS[r.key] || {};
+    var acts = el("div", "acts");
+    function open(kind, label) {
+      acts.append(uiButton(label, "plain", function () {
+        state.compose = { key: r.key, kind: kind, text: "", focus: true };
+        render();
+      }, { name: label.replace(/\u2026$/, "") + " for " + r.repo + " #" + r.n, disabled: !!ACTS_ERR }));
+    }
+    var posted = a.review && a.review.head === r.head_sha;
+    open("review", posted ? "Post another review…" : r.decide ? "Decide and post review…" : "Post review…");
+    var sl = a.slack;
+    if (!sl || sl.status === "sent" || sl.status === "failed") open("slack", sl && sl.status === "sent" ? "Another Slack reply…" : "Slack reply…");
+    if (acts.childNodes.length) box.append(acts);
+    return box.childNodes.length ? box : null;
+  }
+
+  function ticket(r) {
+    var c = el("article", "ticket");
+    var band = el("div", "band");
+    band.append(el("span", null, r.person));
+    var t = when(r.reviewed_at || r.since, " ago");
+    if (t) band.append(t);
+    var body = el("div", "body");
+    var head = el("div", "main");
+    head.append(titleLink(r), meta(r, false));
+    body.append(head);
+    var v = verdict(r, false);
+    if (v) body.append(v);
+    var note = el("p", "why");
+    note.append("Reviewed at ", el("span", "sha", r.head));
+    if (r.rounds > 1) note.append(", round " + r.rounds);
+    body.append(note);
+    var y = yours(r);
+    if (y) body.append(y);
+    var a = actions(r, true);
+    if (a) {
+      var gh = githubUrl(r.url);
+      if (gh) {
+        a.append(uiButton("GitHub", "plain", null, { href: gh, target: "_blank", name: "Open " + r.repo + " #" + r.n + " on GitHub" }));
+      }
+      body.append(a);
+    }
+    var p = post(r);
+    if (p) body.append(p);
+    var rp = reportPanel(r);
+    if (rp) body.append(rp);
+    c.append(band, body);
+    return c;
+  }
+
+  function why(r) {
+    var p = el("p", "why"), s = r.status, t = span(r.since);
+    if (s === "stalled") {
+      p.append(el("b", null, "No report after " + t + "."), " The reviewer probably broke; open the review to see.");
+    } else if (s === "reviewing") {
+      p.append("Reviewer started " + t + " ago");
+      if (r.head) p.append(" on ", el("span", "sha", r.head));
+    } else if (s === "queued") {
+      p.append(r.rounds > 0 ? "New commits, re-review starts on the next watcher round"
+        : "First review starts on the next watcher round");
+    } else if (s === "waiting" && r.waiting === "CI running") {
+      p.append(ciChip("CI running", r.since));
+    } else if (s === "waiting") {
+      p.append(el("b", null, r.waiting || "Not ready"));
+      if (t) p.append(" for " + t);
+    } else if (s === "moved") {
+      p.append(el("b", null, "New commits"));
+      if (span(r.pushed_at)) p.append(" pushed " + span(r.pushed_at) + " ago");
+      p.append(". Reviewed ", el("span", "sha", r.head), ", now ", el("span", "sha", r.gh_head),
+        ". Waits for the author to ask again.");
+    } else if (s === "calls") {
+      p.append(r.calls === "sent" ? "Your calls went to the reviewer " + t + " ago; its revised review comes back to Needs you"
+        : "Your calls go to the reviewer with the next watcher run (queued " + t + " ago)");
+    } else if (s === "first_pass_due") {
+      p.append("Posting the reviewer's first pass to GitHub for the author");
+      var items = [];
+      if (r.must_fix) items.push(plural(r.must_fix, "must fix", "must fix"));
+      if (r.should_fix) items.push(plural(r.should_fix, "should fix", "should fix"));
+      if (items.length) p.append(" (" + items.join(", ") + ")");
+    } else if (s === "first_pass") {
+      p.append(el("b", null, "First pass posted"));
+      if (t) p.append(" " + t + " ago");
+      p.append(". The author fixes, pushes, and it's re-reviewed. It comes to you once nothing must be fixed, or if they re-request your review.");
+      var fu = githubUrl(r.first_pass);
+      if (fu) { var fa = el("a", null, "View"); fa.href = fu; fa.target = "_blank"; fa.rel = "noopener noreferrer"; p.append(" ", fa); }
+    } else if (s === "moved_auto") {
+      p.append(el("b", null, "New commits after the first pass"));
+      if (span(r.pushed_at)) p.append(" pushed " + span(r.pushed_at) + " ago");
+      p.append(". Re-review starts on the next watcher round once CI passes.");
+    } else if (s === "changes" || s === "commented" || s === "approved") {
+      p.append(el("b", null, s === "changes" ? "You asked for changes" : s === "commented" ? "You commented" : "You approved"));
+      if (t) p.append(" " + t + " ago");
+      p.append(s === "approved" ? " on the latest commit. Not merged yet." : ". No new commits since.");
+    } else {
+      return yours(r);
+    }
+    return p;
+  }
+
+  function row(r) {
+    var l = lane(r);
+    var c = el("article", "row l-" + l + (r.status === "stalled" ? " alarm" : ""));
+    var tag = el("span", "tag");
+    tag.append(el("span", "pip " + l), r.status_label);
+    var main = el("div", "main");
+    main.append(titleLink(r), meta(r, true));
+    var w = why(r);
+    if (w) main.append(w);
+    var v = verdict(r, !!(r.head && r.gh_head && r.head !== r.gh_head));
+    if (v) main.append(v);
+    if (l !== "back" && !/^(changes|commented|approved|first_pass)$/.test(r.status)) { var y = yours(r); if (y) main.append(y); }
+    var p = post(r);
+    if (p) main.append(p);
+    var rp = reportPanel(r);
+    if (rp) main.append(rp);
+    var end = el("div", "end");
+    var t = when(r.since);
+    if (t) end.append(t);
+    var a = actions(r, false);
+    if (a) end.append(a);
+    c.append(tag, main, end);
+    return c;
+  }
+
+  function heading(box, pip, name, n, hint) {
+    var h = el("h2");
+    h.append(el("span", "pip " + pip), name + " ", el("span", "c", n));
+    if (hint) h.append(el("span", "hint", hint));
+    box.append(h);
+  }
+  function fill(id, pip, name, rows, hint, empty) {
+    var box = $(id);
+    box.textContent = "";
+    heading(box, pip, name, rows.length, rows.length ? hint : null);
+    if (!rows.length) { box.append(el("p", "none", empty)); return; }
+    var list = el("div", id === "need" ? "tickets" : "rows");
+    rows.forEach(function (r) { list.append(id === "need" ? ticket(r) : row(r)); });
+    box.append(list);
+  }
+
+  function background(rows) {
+    var sum = $("bg-sum"), box = $("bg-rows");
+    sum.textContent = ""; box.textContent = "";
+    var n = {};
+    rows.forEach(function (r) { n[r.status] = (n[r.status] || 0) + 1; });
+    var parts = [];
+    if (n.done) parts.push(n.done + " you reviewed");
+    if (n.handled) parts.push(n.handled + " handled");
+    if (n.merged) parts.push(n.merged + " merged");
+    if (n.closed) parts.push(n.closed + " closed");
+    sum.append(el("span", "pip back"), "Done ", el("span", "c", rows.length),
+      el("span", "hint", parts.length ? parts.join(", ") + " (merged and closed: last 7 days)" : "nothing"));
+    rows.forEach(function (r) { box.append(row(r)); });
+  }
+
+  var GAP_MS = 5 * 60 * 1000, CHK = { busy: false, at: null, err: null };
+  function since(iso) { var t = iso ? new Date(iso).getTime() : NaN; return isNaN(t) ? Infinity : Date.now() - t; }
+  function checkBox() {
+    var box = $("check");
+    var started = [DATA.check_started, CHK.at].filter(Boolean).sort().pop() || null;
+    var polled = DATA.last_poll || null;
+    var running = started && since(started) < 10 * 60 * 1000 && (!polled || polled < started);
+    var wait = Math.max(GAP_MS - since(polled), GAP_MS - since(started), 0);
+    var focused = document.activeElement && box.contains(document.activeElement);
+    box.textContent = "";
+    var say = el("span");
+    say.setAttribute("role", "status");
+    if (CHK.err) say.append(el("span", "err", CHK.err));
+    else if (CHK.busy) say.append("Starting the watcher\u2026");
+    else if (running) say.append("Watcher started " + (since(started) < 90000 ? "just now" : span(started) + " ago") + "; new reviews show up in a few minutes");
+    else if (polled) say.append("Watcher checked " + (since(polled) < 90000 ? "just now" : span(polled) + " ago"));
+    else say.append("Watcher hasn't checked yet");
+    var off = CHK.busy || running || wait > 0;
+    var b = uiButton("Check now", "plain", function () {
+      CHK.busy = true; CHK.err = null; checkBox();
+      api("check", {}).then(function (j) { CHK.at = j.at; }, function (e) {
+        CHK.err = e.message;
+        setTimeout(function () { CHK.err = null; checkBox(); }, 60000);
+      })
+        .then(function () { CHK.busy = false; checkBox(); });
+    }, { disabled: off, name: "Check for new review requests now", confirm: "Starts the review watcher now; it may start reviewer threads on the server",
+      title: off && !CHK.busy && !running ? "Checked recently; again in " + Math.ceil(wait / 60000) + " min" : null });
+    box.append(say, b);
+    if (focused && !off) b.btn.focus();
+  }
+
+  function render() {
+    var keep = {}, ae = document.activeElement;
+    var refocus = ae && ae.getAttribute && ae.getAttribute("aria-controls");
+    document.querySelectorAll(".report[data-key]").forEach(function (n) { keep[n.dataset.key] = n.scrollTop; });
+    draw();
+    document.querySelectorAll(".report[data-key]").forEach(function (n) {
+      if (keep[n.dataset.key]) n.scrollTop = keep[n.dataset.key];
+    });
+    if (refocus && /^rep-/.test(refocus)) {
+      var again = document.querySelector("button[aria-controls='" + refocus + "']");
+      if (again) again.focus();
+    }
+  }
+  var OWN_DONE = {};
+  var OWN_LABEL = { merge: "Ready to merge", fix: "Needs changes", fixing: "Changes sent", reviewing: "With the reviewer",
+    wait: "Waiting" };
+  var OWN_PIP = { merge: "ok", fix: "stuck", fixing: "flight", reviewing: "flight", wait: "back" };
+  var METHOD_LABEL = { squash: "Squash and merge", merge: "Create a merge commit", rebase: "Rebase and merge" };
+  var GROUP_DONE = {};
+  var JUST_MERGED = {}, LOCK_TIMER = null;
+  function groupItem(x) {
+    var ms = x.members, latest = function (f) { return ms.map(function (o) { return o[f]; }).filter(Boolean).sort().pop(); };
+    return { key: ms[0].key, n: ms[0].n, created_at: latest("created_at"), pushed_at: latest("pushed_at"),
+      additions: ms.reduce(function (t, o) { return t + (o.additions || 0); }, 0),
+      deletions: ms.reduce(function (t, o) { return t + (o.deletions || 0); }, 0) };
+  }
+  function lockOf(repo) {
+    var l = (DATA.locks || {})[repo], t = Date.now();
+    if (l && l.kind === "single" && Date.parse(l.until) <= t) l = null;
+    if (l) return l;
+    var gd = Object.keys(GROUP_DONE).filter(function (id) { return id.split(":")[0] === repo && GROUP_DONE[id].status === "merging"; })[0];
+    if (gd) return { kind: "stack", status: "queued", keys: GROUP_DONE[gd].keys || [], at: GROUP_DONE[gd].at };
+    var j = JUST_MERGED[repo];
+    if (j && t - j.at < 120000) return { kind: "single", key: j.key, until: new Date(j.at + 120000).toISOString() };
+    return null;
+  }
+  function lockNotes(box, rows) {
+    var seen = {}, soonest = Infinity;
+    rows.forEach(function (o) {
+      var repo = repoOf(o);
+      if (seen[repo]) return;
+      seen[repo] = true;
+      var l = lockOf(repo);
+      if (!l) return;
+      var p = el("p", "lock"), msg = el("span");
+      if (l.kind === "single" && l.status === "pending") {
+        msg.append(el("b", null, "GitHub is merging " + (l.key || repo).replace(/^[^/]+\//, "") + "."),
+          " Other merges in " + repo + " wait until it's done (at most a quarter of an hour).");
+        soonest = Math.min(soonest, Date.parse(l.until) - Date.now());
+      } else if (l.kind === "single") {
+        msg.append(el("b", null, (l.key || repo).replace(/^[^/]+\//, "") + " just merged."),
+          " Other merges in " + repo + " wait a minute or two while GitHub re-checks them against the new base.");
+        soonest = Math.min(soonest, Date.parse(l.until) - Date.now());
+      } else {
+        msg.append(el("b", null, "Merging in " + repo + "."), " " + (l.status === "sent" ? "An agent is merging " : "A merge is on its way to an agent for ") +
+          l.keys.map(function (k) { return "#" + k.split("#")[1]; }).join(", ") + (l.at ? ", started " + span(l.at) + " ago" : "") +
+          ". Other merges there wait until it's done.");
+      }
+      p.append(msg);
+      var link = l.link && threadUrl(l.link);
+      if (link) p.append(uiButton("Open merge thread", "plain", null, { href: link, name: "Open the merge thread for " + repo }));
+      if (l.kind === "stack" && l.status === "sent") {
+        var b = uiButton("It has stopped: allow merges", "plain", function () {
+          setOff(b, true);
+          api("release", { repo: repo }).then(function () {
+            if (DATA.locks) delete DATA.locks[repo];
+            render();
+          }, function (e) { alarmNote(repo, e.message); });
+        }, { disabled: !!ACTS_ERR, name: "It has stopped: allow merges in " + repo,
+          confirm: "Lifts the merge hold on " + repo + ", so merges there can start while an agent may still be merging" });
+        p.append(b);
+      }
+      box.append(p);
+      if (NOTES[repo]) box.append(el("p", "fixline err", NOTES[repo]));
+    });
+    if (soonest < Infinity && !LOCK_TIMER) LOCK_TIMER = setTimeout(function () { LOCK_TIMER = null; render(); }, Math.max(soonest, 0) + 500);
+  }
+  function ownGroups(rows) {
+    var by = {}, updated = new Date(DATA.updated).getTime();
+    rows.forEach(function (o) { by[o.key] = o; });
+    return (Array.isArray(DATA.stacks) ? DATA.stacks : []).map(function (g) {
+      var ms = g.keys.map(function (k) { return by[k]; }).filter(Boolean);
+      var d = GROUP_DONE[g.id], st = g.status;
+      if (d && updated - new Date(d.at).getTime() > 45000) delete GROUP_DONE[g.id];
+      else if (d) st = d.status;
+      return { g: g, members: ms, status: st };
+    }).filter(function (x) { return x.members.length > 1; });
+  }
+  function ownRows() {
+    var updated = new Date(DATA.updated).getTime();
+    return (Array.isArray(DATA.mine) ? DATA.mine : []).filter(inScope).filter(function (o) {
+      var d = OWN_DONE[o.key];
+      if (!d) return true;
+      if (updated - new Date(d.at).getTime() > 45000) { delete OWN_DONE[o.key]; return true; }
+      if (d.head !== o.head_sha) return true;
+      if (d.status === "merged") return false;
+      o.status = d.status;
+      if (d.status === "fixing") o.fix = { status: "queued", at: d.at, head: o.head_sha };
+      if (d.status === "reviewing") o.ask = "queued";
+      return true;
+    });
+  }
+  function fixPrefill(o) {
+    var lines = [];
+    o.why.forEach(function (w) {
+      if (/^Merge conflicts/.test(w)) lines.push("- Resolve the merge conflicts with " + o.base + ".");
+      else if (/^Checks failing/.test(w)) lines.push("- Fix the failing checks (" + w.replace(/^Checks failing: /, "") + "). Their logs are in `gh pr checks`.");
+      else if (/^Changes requested/.test(w)) lines.push("- Address the review: " + w.toLowerCase() + ". Their comments are on the pull request.");
+      else if (/^Behind/.test(w)) lines.push("- Bring the branch up to date with " + o.base + ".");
+      else if (/^The reviewer found/.test(w)) lines.push("- Fix what the reviewer found (below).");
+      else if (/^Unanswered review comments/.test(w)) lines.push("- Answer the open review comments (" + w.replace(/^Unanswered review comments: /, "") +
+        "): fix each one that's right and reply on its thread with what changed; reply with why to one that's wrong. Then resolve the thread. " +
+        "`gh pr view` doesn't list them: use `gh api graphql` on the pull request's `reviewThreads`.");
+    });
+    return lines.join("\n");
+  }
+  function ownCompose(o, box) {
+    var c = state.compose, wrap = el("div", "compose");
+    var msg = el("p", "msg", c.error || "");
+    msg.setAttribute("role", "status");
+    var pr = o.repo + " #" + o.n, press = function () {};
+    var go = uiButton("", "go", function () { press(); });
+    var cancel = uiButton("Cancel", "plain", function () { state.compose = null; if (PENDING) apply(PENDING); else render(); },
+      { name: "Cancel, for " + pr });
+    var acts = el("div", "acts");
+    function done(status) {
+      OWN_DONE[o.key] = { at: new Date().toISOString(), head: o.head_sha, status: status };
+      state.compose = null;
+      setTimeout(refresh, 20000);
+      return loadActs().then(function () { if (PENDING) apply(PENDING); });
+    }
+    function fail(e) { c.busy = false; c.error = e.message; }
+    if (c.kind === "merge") {
+      var what = el("p", "what");
+      what.append("Merges ", el("b", null, o.repo + " #" + o.n), (o.with && o.with.length ? " (with " + o.with.map(function (n) { return "#" + n; }).join(", ") + " below it in its GitHub stack)" : ""),
+        " on GitHub as you, at ", el("span", "sha", o.head),
+        ". Refused if new commits landed or GitHub no longer allows it.");
+      var pick = el("fieldset", "event");
+      var label = function () {
+        go.btn.textContent = c.method ? METHOD_LABEL[c.method] : "Pick how to merge";
+        go.btn.setAttribute("aria-label", (c.method ? METHOD_LABEL[c.method] : "Merge") + " " + pr);
+        go.setAttribute("data-agent-confirm", "Merges " + pr + (o.with && o.with.length ? " and " + o.with.map(function (n) { return "#" + n; }).join(", ") : "") +
+          " on GitHub as you" + (c.method ? ", " + METHOD_LABEL[c.method].toLowerCase() : "") + (c.del !== false ? ", deleting the branch" : ""));
+      };
+      pick.append(el("legend", null, "How to merge"), uiRadios("How to merge " + pr,
+        o.methods.map(function (m) { return [m, METHOD_LABEL[m], m === o.method ? "repo default" : null]; }), c.method,
+        function (m) { c.method = m; label(); setOff(go, !!lockOf(repoOf(o))); }, c.busy));
+      var row = el("div", "opts-row");
+      row.append(uiCheckbox("Delete the branch after merging", c.del !== false, function (v) { c.del = v; label(); }, c.busy));
+      label();
+      setOff(go, !c.method || c.busy || !!lockOf(repoOf(o)));
+      press = function () {
+        if (!c.method || c.busy) return;
+        c.busy = true; c.error = null; render();
+        api("merge", { key: o.key, head: o.head_sha, method: c.method, delete_branch: c.del !== false })
+          .then(function () { mergedNow(o); return done("merged"); }, fail).then(render);
+      };
+      acts.append(go, cancel);
+      wrap.append(what, pick, row, acts, msg);
+    } else {
+      var w2 = el("p", "what");
+      w2.append("Sends these change requests to the T3 thread that opened this pull request, or the last fix thread, or a new thread in ",
+        el("b", null, o.repo), " on the server. It works on the same branch and pushes there.");
+      if (!o.project && !(o.fix && o.fix.link)) w2.append(" This repo has no T3 project on the server, so if no thread opened it, the send fails and says so.");
+      var aw = uiTextarea("Change requests for " + pr, c.text, 8, function (v) { c.text = v; }, { disabled: c.busy || c.loading });
+      var area = aw.area;
+      go.btn.textContent = "Send changes";
+      go.btn.setAttribute("aria-label", "Send changes to " + pr);
+      go.setAttribute("data-agent-confirm", "Sends these change requests for " + pr + " to an agent on the server, which pushes to its branch as you");
+      setOff(go, c.busy || c.loading);
+      press = function () {
+        if (c.busy) return;
+        c.busy = true; c.error = null; render();
+        api("fix", { key: o.key, head: o.head_sha, text: c.text || "" })
+          .then(function () { return done("fixing"); }, fail).then(render);
+      };
+      acts.append(go, cancel);
+      wrap.append(w2, aw, acts, msg);
+      if (c.text == null && !c.loading) {
+        c.text = fixPrefill(o);
+        if (o.reviewed) {
+          c.loading = true;
+          api("prepared?key=" + encodeURIComponent(o.key)).then(function (info) {
+            if (info.github) c.text = (c.text ? c.text + "\n\n" : "") + info.github;
+          }, function () {}).then(function () { c.loading = false; if (state.compose === c) render(); });
+        }
+        area.value = c.text;
+        if (c.text) aw.setAttribute("default-value", c.text);
+      }
+      if (c.focus && !c.loading) { c.focus = false; setTimeout(function () { area.focus(); }, 0); }
+    }
+    box.append(wrap);
+  }
+  var STACK_LABEL = { merge: "Ready to merge", fix: "Needs changes", fixing: "Changes sent", merging: "Merging",
+    wait: "Waiting" };
+  var STACK_SHUT = {};
+  try { STACK_SHUT = JSON.parse(store.get("rw-stacks-shut") || "{}") || {}; } catch (e) { STACK_SHUT = {}; }
+  function stackCard(x) {
+    var g = x.g, ms = x.members, cc = state.compose;
+    var card = el("section", "stack");
+    card.setAttribute("aria-label", (g.kind === "stack" ? "Stack: " : "Feature: ") + g.title);
+    var busy = cc && (cc.group === g.id || ms.some(function (o) { return o.key === cc.key; }));
+    var shut = !!STACK_SHUT[g.id] && !busy;
+    var head = el("div", "stack-h"), name = el("p", "name");
+    var noun = g.kind === "stack" ? "stack" : "feature", gname = noun + " " + (g.issue ? "#" + g.issue.n + " " : "") + g.title;
+    var arrow = el("span", null, "\u25BE");
+    arrow.setAttribute("aria-hidden", "true");
+    var coll = uiCollapsible(!shut, arrow, "Pull requests in the " + gname, "plain twist", function (open) {
+      if (open) delete STACK_SHUT[g.id]; else STACK_SHUT[g.id] = 1;
+      store.set("rw-stacks-shut", JSON.stringify(STACK_SHUT));
+    });
+    card.dataset.id = g.id;
+    name.append(coll.trigger, el("span", "kind", (g.kind === "stack" ? "Stack" : "Feature") + " \u00b7 " + ms.length + " PRs"));
+    var ciOn = ms.filter(function (o) { return o.running; });
+    if (ciOn.length) {
+      var since = ciOn.map(function (o) { return o.running.since; }).filter(Boolean).sort()[0];
+      name.append(ciChip("CI running on " + ciOn.map(function (o) { return "#" + o.n; }).join(", "), since));
+    }
+    var iu = g.issue && githubUrl(g.issue.url);
+    if (iu) {
+      var a = el("a", null, "#" + g.issue.n + " " + g.title);
+      a.href = iu; a.target = "_blank"; a.rel = "noopener noreferrer";
+      name.append(a);
+    } else name.append(g.title);
+    var acts = el("div", "acts");
+    var held = lockOf(g.repo);
+    var mergeSay = function (m) {
+      return "Hands the " + gname + " (" + ms.map(function (o) { return "#" + o.n; }).join(", ") + ") to an agent on the server, which " +
+        ({ squash: "squash-merges", merge: "merges", rebase: "rebase-merges" }[m] || "merges") + " them into " + (g.default || "the default branch") + " as you";
+    };
+    if (x.status === "merge" && g.methods.length) {
+      var def = g.methods.indexOf(g.method) >= 0 ? g.method : g.methods[0], busy = MERGING_NOW[g.id];
+      var go = function (m) {
+        if (MERGING_NOW[g.id]) return;
+        MERGING_NOW[g.id] = true; render();
+        sendGroup(x, "merge", { method: m, delete_branch: true, text: "" })
+          .catch(function (e) { alarmNote(g.id, e.message); }).then(function () { delete MERGING_NOW[g.id]; render(); });
+      };
+      var verb = { squash: "Squash and merge", merge: "Merge", rebase: "Rebase and merge" };
+      acts.append(splitButton(busy ? "Sending\u2026" : verb[def] + " the " + noun, "go", function () { go(def); },
+        g.methods.filter(function (m) { return m !== def; }).map(function (m) {
+          return { label: m === "merge" ? "Merge the " + noun + " with merge commits" : verb[m] + " the " + noun, fn: function () { go(m); },
+            confirm: mergeSay(m) };
+        }).concat([{ label: "More options\u2026", fn: function () { state.compose = { group: g.id, kind: "gmerge", method: def }; render(); } }]),
+        "Other ways to merge the " + gname, held || busy || ACTS_ERR || (cc && cc.group === g.id),
+        { name: verb[def] + " the " + gname, confirm: mergeSay(def) }));
+      if (busy) loading(acts.lastChild);
+    }
+    if (x.status !== "merging") {
+      var sendLabel = (x.status === "fixing" ? "Send more changes to the " : "Send changes to the ") + noun + "\u2026";
+      acts.append(uiButton(sendLabel, x.status === "fix" ? "go" : "plain",
+        function () { state.compose = { group: g.id, kind: "gfix", focus: true }; render(); },
+        { name: sendLabel.replace(/\u2026$/, "").replace(" the " + noun, " the " + gname), disabled: !!ACTS_ERR || !!(cc && cc.group === g.id) }));
+    }
+    var link = g.job && threadUrl(g.job.link);
+    if (link) acts.append(uiButton("Open " + noun + " thread", "plain", null, { href: link, name: "Open the thread for the " + gname }));
+    head.append(name, acts);
+    card.append(coll);
+    coll.append(head);
+    var j = g.job, d = GROUP_DONE[g.id];
+    var live = j && (j.status === "queued" || j.status === "sending" || x.status === "merging" || x.status === "fixing" ||
+      (j.status === "failed" && since(j.at) < 86400000));
+    var jobLine = d ? { job: d.job, status: "queued", at: d.at } : (live ? j : null);
+    if (jobLine) {
+      var p = el("p", "fixline" + (jobLine.status === "failed" ? " err" : ""));
+      var what = jobLine.job === "merge" ? "Merge" : "Changes";
+      if (jobLine.status === "failed") p.append(el("b", null, what + " not sent:"), " " + (jobLine.why || "the dispatcher failed") + ".");
+      else if (jobLine.status === "sent") p.append(el("b", null, (jobLine.job === "merge" ? "An agent is merging it" : "Changes sent")), " " + span(jobLine.at) + " ago.");
+      else p.append(el("b", null, what + " " + (jobLine.status === "sending" ? "sending" : "queued")), " " + span(jobLine.at) + " ago.");
+      coll.append(p);
+    }
+    if (NOTES[g.id]) coll.append(el("p", "fixline err", NOTES[g.id]));
+    if (cc && cc.group === g.id) { var bx = el("div", "post"); groupCompose(x, bx); coll.append(bx); }
+    var by = {};
+    ms.forEach(function (o) { by[o.status] = (by[o.status] || 0) + 1; });
+    coll.append(el("p", "sum", ["merge", "fix", "fixing", "reviewing", "wait"].filter(function (k) { return by[k]; })
+      .map(function (k) { return by[k] + " " + (k === "fix" ? (by[k] === 1 ? "needs changes" : "need changes") : (OWN_LABEL[k] || k).toLowerCase()); }).join(" \u00b7 ")));
+    var rws = el("div", "rows");
+    ms.forEach(function (o) { rws.append(ownRow(o, true)); });
+    coll.panel.append(rws);
+    coll.append(coll.panel);
+    return card;
+  }
+  function groupCompose(x, box) {
+    var g = x.g, ms = x.members, c = state.compose, wrap = el("div", "compose");
+    var noun = g.kind === "stack" ? "stack" : "feature";
+    var msg = el("p", "msg", c.error || "");
+    msg.setAttribute("role", "status");
+    var gname = noun + " " + (g.issue ? "#" + g.issue.n + " " : "") + g.title;
+    var go = uiButton("", "go", function () { press(); }), press = function () {};
+    var cancel = uiButton("Cancel", "plain", function () { state.compose = null; if (PENDING) apply(PENDING); else render(); },
+      { name: "Cancel, for the " + gname });
+    var order = ms.map(function (o) { return "#" + o.n; }).join(", ");
+    function fail(e) { c.busy = false; c.error = e.message; }
+    function send(job, body) {
+      c.busy = true; c.error = null; render();
+      sendGroup(x, job, body).then(function () { state.compose = null; }, fail).then(render);
+    }
+    var acts = el("div", "acts");
+    var aw = uiTextarea(c.kind === "gmerge" ? "Note for the agent merging the " + gname : "Change requests for the " + gname,
+      c.text, c.kind === "gmerge" ? 2 : 10, function (v) { c.text = v; }, { disabled: c.busy || c.loading,
+        placeholder: c.kind === "gmerge" ? "Anything the agent should know (optional)" : null });
+    var area = aw.area;
+    if (c.kind === "gmerge") {
+      var what = el("p", "what");
+      what.append("Hands the " + noun + " to one agent on the server, which merges ", el("b", null, order), " into " + (g.default || "the default branch") +
+        " in that order, as you. After each merge it points the next at " + (g.default || "the default branch") +
+        ", rebases it, waits for its checks and merges it. It stops and reports on a conflict that needs a decision, a red check or a missing approval.");
+      var pick = el("fieldset", "event");
+      var say = function () { go.setAttribute("data-agent-confirm", "Hands the " + gname + " (" + order + ") to an agent on the server, which merges them into " +
+        (g.default || "the default branch") + " as you" + (c.method ? ", " + METHOD_LABEL[c.method].toLowerCase() : "")); };
+      pick.append(el("legend", null, "How to merge each"), uiRadios("How to merge each pull request in the " + gname,
+        g.methods.map(function (m) { return [m, METHOD_LABEL[m], m === g.method ? "repo default" : null]; }), c.method,
+        function (m) { c.method = m; setOff(go, !!lockOf(g.repo)); say(); }, c.busy));
+      var row = el("div", "opts-row");
+      row.append(uiCheckbox("Delete each branch after merging", c.del !== false, function (v) { c.del = v; }, c.busy));
+      go.btn.textContent = "Merge the " + noun;
+      go.btn.setAttribute("aria-label", "Merge the " + gname);
+      setOff(go, !c.method || c.busy || !!lockOf(g.repo));
+      say();
+      press = function () {
+        if (!c.method || c.busy) return;
+        send("merge", { method: c.method, delete_branch: c.del !== false, text: c.text || "" });
+      };
+      acts.append(go, cancel);
+      wrap.append(what, pick, row, aw, acts, msg);
+    } else {
+      var w2 = el("p", "what");
+      w2.append("Sends these change requests for ", el("b", null, order), " to one agent: the last thread that worked on the " + noun +
+        " or one of its pull requests, or a new thread in ", el("b", null, g.repo.split("/")[1]), " on the server. It works bottom up, pushes to each branch and rebases what's stacked above.");
+      go.btn.textContent = "Send changes";
+      go.btn.setAttribute("aria-label", "Send changes to the " + gname);
+      go.setAttribute("data-agent-confirm", "Sends these change requests for the " + gname + " to an agent on the server, which pushes to each branch as you");
+      setOff(go, c.busy || c.loading);
+      press = function () { if (!c.busy) send("fix", { text: c.text || "" }); };
+      acts.append(go, cancel);
+      wrap.append(w2, aw, acts, msg);
+      if (c.text == null && !c.loading) {
+        var parts = {};
+        ms.forEach(function (o) { var f = fixPrefill(o); if (f) parts[o.key] = f; });
+        var joined = function () {
+          return ms.filter(function (o) { return parts[o.key]; }).map(function (o) {
+            return "#" + o.n + " " + o.title + "\n" + parts[o.key];
+          }).join("\n\n");
+        };
+        c.text = joined();
+        var reviewed = ms.filter(function (o) { return o.reviewed; });
+        if (reviewed.length) {
+          c.loading = true;
+          Promise.all(reviewed.map(function (o) {
+            return api("prepared?key=" + encodeURIComponent(o.key)).then(function (info) {
+              if (info.github) parts[o.key] = (parts[o.key] ? parts[o.key] + "\n\n" : "") + info.github;
+            }, function () {});
+          })).then(function () { c.text = joined(); c.loading = false; if (state.compose === c) render(); });
+        }
+        area.value = c.text;
+        if (c.text) aw.setAttribute("default-value", c.text);
+      }
+      if (c.focus && !c.loading) { c.focus = false; setTimeout(function () { area.focus(); }, 0); }
+    }
+    box.append(wrap);
+  }
+  var MERGING_NOW = {};
+  function mergedNow(o) {
+    var at = new Date().toISOString();
+    JUST_MERGED[repoOf(o)] = { at: Date.now(), key: o.key };
+    OWN_DONE[o.key] = { at: at, head: o.head_sha, status: "merged" };
+    (o.with || []).forEach(function (n) {
+      var q = (DATA.mine || []).filter(function (x) { return x.key === repoOf(o) + "#" + n; })[0];
+      if (q) OWN_DONE[q.key] = { at: at, head: q.head_sha, status: "merged" };
+    });
+  }
+  function mergeNow(o, method) {
+    if (MERGING_NOW[o.key]) return;
+    MERGING_NOW[o.key] = true; render();
+    api("merge", { key: o.key, head: o.head_sha, method: method, delete_branch: true }).then(function () {
+      mergedNow(o);
+      setTimeout(refresh, 20000);
+      return loadActs().then(function () { if (PENDING) apply(PENDING); });
+    }, function (e) { alarmNote(o.key, e.message); }).then(function () { delete MERGING_NOW[o.key]; render(); });
+  }
+  var UPDATING_NOW = {}, UPDATED = {};
+  function updateNow(o, method) {
+    if (UPDATING_NOW[o.key]) return;
+    UPDATING_NOW[o.key] = true; render();
+    api("update", { key: o.key, head: o.head_sha, method: method }).then(function () {
+      UPDATED[o.key] = { status: "updated", at: new Date().toISOString(), method: method, head: o.head_sha };
+      [5000, 12000, 25000, 45000, 75000].forEach(function (ms) { setTimeout(refresh, ms); });
+    }, function (e) { alarmNote(o.key, e.message); }).then(function () { delete UPDATING_NOW[o.key]; render(); });
+  }
+  function conflictText(o) {
+    return "- The branch conflicts with `" + o.base + "`. Rebase it onto `origin/" + o.base + "`, resolve the conflicts " +
+      "keeping what both sides meant, run the repo's checks, and push with `--force-with-lease`. If a conflict needs a " +
+      "decision, stop and say what it is.";
+  }
+  function resolveNow(o) {
+    if (UPDATING_NOW[o.key]) return;
+    UPDATING_NOW[o.key] = true; render();
+    api("fix", { key: o.key, head: o.head_sha, text: conflictText(o) }).then(function () {
+      OWN_DONE[o.key] = { at: new Date().toISOString(), head: o.head_sha, status: "fixing" };
+      setTimeout(refresh, 20000);
+      return loadActs().then(function () { if (PENDING) apply(PENDING); });
+    }, function (e) { alarmNote(o.key, e.message); }).then(function () { delete UPDATING_NOW[o.key]; render(); });
+  }
+  function stackedOn(o) {
+    return (DATA.mine || []).filter(function (q) { return repoOf(q) === repoOf(o) && q.base === o.branch; });
+  }
+  function sendGroup(x, job, body) {
+    var g = x.g, heads = {};
+    x.members.forEach(function (o) { heads[o.key] = o.head_sha; });
+    return api("group", Object.assign({ id: g.id, job: job, heads: heads }, body)).then(function () {
+      GROUP_DONE[g.id] = { at: new Date().toISOString(), status: job === "merge" ? "merging" : "fixing", job: job, keys: g.keys };
+      if (job === "fix") x.members.forEach(function (o) { OWN_DONE[o.key] = { at: new Date().toISOString(), head: o.head_sha, status: "fixing" }; });
+      setTimeout(refresh, 20000);
+      return loadActs().then(function () { if (PENDING) apply(PENDING); });
+    });
+  }
+  function ciChip(text, since, names) {
+    var c = el("span", "ci"), sp = el("span", "spin");
+    sp.setAttribute("aria-hidden", "true");
+    c.append(sp, el("span", null, text));
+    var t = span(since);
+    if (t) c.append(el("span", "t", "\u00b7 " + t));
+    if (names && names.length) c.title = "Still running: " + names.join(", ");
+    return c;
+  }
+  function ciLine(o) {
+    var r = o.running, p = el("p", null);
+    p.style.margin = "0";
+    p.append(ciChip("CI running: " + r.n + (o.checks ? " of " + o.checks : "") + (o.checks === 1 ? " check" : " checks"), r.since, r.names));
+    return p;
+  }
+  function ciWaits(o) { return o.status === "wait" && !!o.running; }
+  function ownStatus(o, box) {
+    var f = o.fix;
+    if (f && f.head === o.head_sha) {
+      var p = el("p", "fixline" + (f.status === "failed" ? " err" : ""));
+      if (f.status === "failed") p.append(el("b", null, "Changes not sent:"), " " + (f.why || "the dispatcher failed") + ".");
+      else if (f.status === "sent") p.append(el("b", null, "Changes sent"), " " + span(f.at) + " ago; waiting for a push.");
+      else p.append(el("b", null, "Changes " + (f.status === "sending" ? "sending" : "queued")), " " + span(f.at) + " ago.");
+      box.append(p);
+    }
+    if (o.ask) box.append(el("p", "fixline", "The reviewer has it; its report shows here when it's done."));
+    var u = updateOf(o);
+    if (u && u.status === "updated" && !updating(o)) box.append(el("p", "fixline", "Branch updated " + span(u.at) + " ago, but the new commit hasn't shown here yet. Reload, or update again."));
+    else if (u && u.status === "failed") box.append(el("p", "fixline err", "Branch not updated: " + (u.why || "GitHub refused it") + "."));
+  }
+  function updating(o) {
+    if (UPDATING_NOW[o.key]) return true;
+    var u = updateOf(o);
+    return !!u && u.status === "updated" && Date.now() - new Date(u.at).getTime() < 180000;
+  }
+  function updateOf(o) {
+    var mine = UPDATED[o.key];
+    return mine && mine.head === o.head_sha ? mine : o.update;
+  }
+  function ownRow(o, grouped) {
+    var pip = ciWaits(o) ? "flight" : OWN_PIP[o.status] || "back";
+    var c = el("article", "row l-" + pip);
+    var tag = el("span", "tag");
+    if (o.pos && grouped) tag.append(el("span", "pos", o.pos + "."));
+    if (grouped && o.depth) { c.classList.add("nested"); c.style.setProperty("--depth", Math.min(o.depth, 4)); }
+    tag.append(el("span", "pip " + pip), ciWaits(o) ? "CI running" : OWN_LABEL[o.status] || o.status);
+    var main = el("div", "main");
+    main.append(titleLink(o), meta(o, false));
+    if (o.running) main.append(ciLine(o));
+    if (o.why.length) {
+      var ul = el("ul", "reasons fix");
+      o.why.forEach(function (w) { ul.append(el("li", null, w)); });
+      main.append(ul);
+    }
+    var waits = o.running ? o.wait.filter(function (w) { return !/checks running$/.test(w); }) : o.wait;
+    if (waits.length) {
+      var ul2 = el("ul", "reasons wait");
+      waits.forEach(function (w) { ul2.append(el("li", null, w)); });
+      main.append(ul2);
+    }
+    if (o.reviews.length) {
+      main.append(el("p", "fixline", o.reviews.map(function (rv) { return rv.by + " " + rv.state; }).join(", ")));
+    }
+    var v = o.reviewed ? verdict(o, false) : null;
+    if (v) main.append(v);
+    ownStatus(o, main);
+    var cc = state.compose;
+    if (cc && cc.key === o.key && (cc.kind === "merge" || cc.kind === "fix")) {
+      var box = el("div", "post");
+      ownCompose(o, box);
+      main.append(box);
+    }
+    var rp = o.reviewed ? reportPanel(o) : null;
+    if (rp) main.append(rp);
+    var end = el("div", "end");
+    var t = when(o.pushed_at);
+    if (t) end.append(t);
+    var acts = el("div", "acts"), pr = o.repo + " #" + o.n;
+    function btn(label, cls, fn, opt) {
+      opt = opt || {};
+      acts.append(uiButton(label, cls, fn, { name: opt.name || label.replace(/\u2026$/, "") + " " + pr, confirm: opt.confirm,
+        title: opt.title, disabled: opt.disabled != null ? opt.disabled : !!ACTS_ERR || !!(cc && cc.key === o.key) }));
+    }
+    var held = o.can_merge && lockOf(repoOf(o));
+    if (o.can_merge && o.methods.length) {
+      var def = o.methods.indexOf(o.method) >= 0 ? o.method : o.methods[0], busy = MERGING_NOW[o.key];
+      var withs = o.with && o.with.length ? " with " + o.with.map(function (n) { return "#" + n; }).join(", ") : "";
+      if (withs) main.append(el("p", "fixline", "In a GitHub stack: merging it merges " + o.with.map(function (n) { return "#" + n; }).join(", ") + " below it too, into " + (o.default || "the default branch") + "."));
+      var mergeSay = function (m) {
+        return "Merges " + pr + (withs ? " and " + o.with.map(function (n) { return "#" + n; }).join(", ") + " below it" : "") +
+          " on GitHub as you (" + METHOD_LABEL[m].toLowerCase() + "), deleting the branch";
+      };
+      acts.append(splitButton(busy ? "Merging\u2026" : METHOD_LABEL[def] + withs, "go", function () { mergeNow(o, def); },
+        o.methods.filter(function (m) { return m !== def; }).map(function (m) {
+          return { label: METHOD_LABEL[m] + withs, fn: function () { mergeNow(o, m); }, confirm: mergeSay(m) };
+        }).concat([{ label: "More options\u2026", fn: function () { state.compose = { key: o.key, kind: "merge", method: def }; render(); } }]),
+        "Other ways to merge " + pr, held || busy || ACTS_ERR || (cc && cc.key === o.key),
+        { name: METHOD_LABEL[def] + " " + pr + withs, confirm: mergeSay(def) }));
+      if (busy) loading(acts.lastChild);
+    }
+    if (held) main.append(el("p", "fixline", "Merge waits for the one in progress in " + repoOf(o) + "."));
+    var baseOnly = o.why.length && o.why.every(function (w) { return /^(Behind|Merge conflicts)/.test(w); });
+    var off = !!ACTS_ERR || !!(cc && cc.key === o.key) || !!UPDATING_NOW[o.key];
+    var locked = lockOf(repoOf(o)), u = updateOf(o), lead = o.status === "fix" && !o.can_merge;
+    if (o.behind && o.status !== "fixing") {
+      var up = stackedOn(o), busyUp = updating(o), label = busyUp ? "Updating\u2026" : "Update branch";
+      var upSay = "Merges " + o.base + " into the branch of " + pr + " on GitHub as you";
+      if (up.length) {
+        btn(label, lead ? "go" : "plain", function () { updateNow(o, "merge"); }, { name: "Update the branch of " + pr, confirm: upSay,
+          disabled: off || !!locked, title: "Merges " + o.base + " in. No rebase: " + up.map(function (q) { return "#" + q.n; }).join(", ") + (up.length > 1 ? " build" : " builds") + " on this branch." });
+      } else {
+        acts.append(splitButton(label, lead ? "go" : "plain", function () { updateNow(o, "merge"); },
+          [{ label: "Update with a rebase onto " + o.base, fn: function () { updateNow(o, "rebase"); },
+            confirm: "Rebases the branch of " + pr + " onto " + o.base + " on GitHub as you" }],
+          "Other ways to update " + pr, off || !!locked,
+          { name: "Update the branch of " + pr, confirm: upSay, title: "Merges " + o.base + " into the branch, as GitHub's Update branch does." }));
+      }
+      if (busyUp) loading(acts.lastChild);
+      if (locked && !held) main.append(el("p", "fixline", "Update waits for the merge in progress in " + repoOf(o) + "."));
+    }
+    if (o.conflicts && o.status !== "fixing") {
+      acts.append(splitButton(UPDATING_NOW[o.key] ? "Sending\u2026" : "Resolve conflicts", lead ? "go" : "plain",
+        function () { resolveNow(o); },
+        [{ label: "Edit the instructions first\u2026", fn: function () { state.compose = { key: o.key, kind: "fix", focus: true, text: conflictText(o) }; render(); } }],
+        "Other ways to resolve the conflicts in " + pr, off,
+        { name: "Resolve conflicts in " + pr, title: "Sends it to an agent to rebase onto " + o.base + " and resolve the conflicts.",
+          confirm: "Sends " + pr + " to an agent on the server, which rebases it onto " + o.base + ", resolves the conflicts and force-pushes as you" }));
+      if (UPDATING_NOW[o.key]) loading(acts.lastChild);
+    }
+    btn(o.status === "fixing" ? "Send more changes\u2026" : "Send changes\u2026", o.status === "fix" && !baseOnly ? "go" : "plain",
+      function () { state.compose = { key: o.key, kind: "fix", focus: true }; render(); });
+    if (o.status !== "reviewing") {
+      btn(o.reviewed ? "Review again" : "Review", "plain", function () {
+        api("ask", { key: o.key, head: o.head_sha }).then(function () {
+          OWN_DONE[o.key] = { at: new Date().toISOString(), head: o.head_sha, status: "reviewing" };
+          setTimeout(refresh, 20000);
+          render();
+        }, function (e) { alarmNote(o.key, e.message); });
+      }, { confirm: "Starts a reviewer run on " + pr + " on the server" });
+    }
+    if (o.reviewed) { var rt = reportToggle(o); if (rt) acts.append(rt); }
+    var link = o.fix && threadUrl(o.fix.link);
+    if (link) acts.append(uiButton("Open fix thread", "plain", null, { href: link, name: "Open the fix thread for " + pr }));
+    end.append(acts);
+    if (NOTES[o.key]) end.append(el("p", "fixline err", NOTES[o.key]));
+    c.append(tag, main, end);
+    return c;
+  }
+  var NOTES = {};
+  function alarmNote(key, text) {
+    NOTES[key] = text;
+    render();
+    setTimeout(function () { delete NOTES[key]; render(); }, 60000);
+  }
+  function drawOwn() {
+    var box = $("own");
+    box.textContent = "";
+    box.hidden = !!state.person;
+    if (state.person) return;
+    var rows = ownRows();
+    heading(box, "ok", "Your pull requests", rows.length, rows.length ? "Merge the ready ones; send the rest back for changes." : null);
+    if (!rows.length) { box.append(el("p", "none", scopeWords() ? "None of yours open" + scopeWords() + "." : "You have no open pull requests.")); return; }
+    lockNotes(box, rows);
+    var groups = ownGroups(rows), grouped = {};
+    groups.forEach(function (x) { x.members.forEach(function (o) { grouped[o.key] = true; }); });
+    function laneOf(st, ci) { return st === "fixing" || st === "reviewing" || st === "merging" || (st === "wait" && ci) ? "progress" : st; }
+    [["merge", "Ready to merge"], ["fix", "Needs changes"], ["progress", "In progress"], ["wait", "Waiting"]].forEach(function (g) {
+      var stacks = groups.filter(function (x) { return laneOf(x.status, x.members.some(function (o) { return o.running; })) === g[0]; });
+      var list = rows.filter(function (o) { return !grouped[o.key] && laneOf(o.status, o.running) === g[0]; });
+      var n = list.length + stacks.reduce(function (t, x) { return t + x.members.length; }, 0);
+      if (!n) return;
+      var cc = state.compose;
+      var open = cc && (list.some(function (o) { return o.key === cc.key; }) ||
+        stacks.some(function (x) { return x.g.id === cc.group || x.members.some(function (o) { return o.key === cc.key; }); }));
+      var grp = el("div", "group"), into = grp;
+      var h = el("h3"), label = el("span");
+      label.append(el("span", "pip " + (OWN_PIP[g[0]] || "flight")), g[1] + " ", el("span", "c", n));
+      if (list.length + stacks.length > 6 && (g[0] === "progress" || g[0] === "wait")) {
+        var arrow = el("span", "arrow", "\u25BE");
+        arrow.setAttribute("aria-hidden", "true");
+        label.prepend(arrow);
+        var coll = uiCollapsible(open || !!OWN_OPEN[g[0]], label, "Your pull requests: " + g[1], "lane-t",
+          function (v) { OWN_OPEN[g[0]] = v; });
+        h.append(coll.trigger);
+        coll.append(h, coll.panel);
+        grp.append(coll);
+        into = coll.panel;
+      } else {
+        h.append(label);
+        grp.append(h);
+      }
+      var items = stacks.map(function (x) { return { card: x }; }).concat(list.map(function (o) { return { row: o }; }));
+      var rws = null;
+      sorted(items, function (it) { return it.row || groupItem(it.card); }).forEach(function (it) {
+        if (it.card) { rws = null; into.append(stackCard(it.card)); return; }
+        if (!rws) { rws = el("div", "rows"); into.append(rws); }
+        rws.append(ownRow(it.row));
+      });
+      box.append(grp);
+    });
+  }
+  var OWN_OPEN = {};
+  var TABS = [["all", "All"], ["need", "Needs you"], ["own", "Yours"], ["flight", "With the reviewer"],
+    ["stuck", "Waiting on the author"], ["ok", "Approved"], ["background", "Done"]];
+  function isTab(id) { return TABS.some(function (t) { return t[0] === id; }); }
+  function pickTab(id) {
+    var to = isTab(id) ? id : "all";
+    if (to === state.tab) return;
+    state.tab = to;
+    try { history.replaceState(null, "", state.tab === "all" ? location.pathname + location.search : "#" + state.tab); } catch (e) {}
+    if (state.tab === "background") $("background").open = true;
+    render();
+  }
+  var HOME = {};
+  function tabs(rows) {
+    if (state.tab === "own" && state.person) state.tab = "all";
+    var n = { need: inLane(rows, "need").length, own: ownRows().length, flight: inLane(rows, "flight").length,
+      stuck: inLane(rows, "stuck").length, ok: inLane(rows, "ok").length, background: inLane(rows, "back").length };
+    var root = $("tabs"), list = $("tabs-list");
+    if (!list.childNodes.length) {
+      TABS.forEach(function (t) {
+        var tab = el("ui-tabs-tab"), b = el("button");
+        b.type = "button";
+        b.append(t[1]);
+        if (t[0] !== "all") b.append(el("span", "c"));
+        tab.setAttribute("value", t[0]);
+        tab.append(b);
+        list.append(tab);
+      });
+      root.addEventListener("valuechange", function (e) { pickTab(e.detail.value); });
+      TABS.slice(1).forEach(function (t) { var sec = $(t[0]); HOME[t[0]] = sec.parentNode; });
+    }
+    TABS.forEach(function (t) {
+      var tab = list.querySelector('ui-tabs-tab[value="' + t[0] + '"]'), c = tab.querySelector(".c");
+      if (c) c.textContent = n[t[0]];
+      tab.hidden = t[0] === "own" && !!state.person;
+    });
+    var all = $("panel-all");
+    TABS.slice(1).forEach(function (t) {
+      var sec = $(t[0]), home = state.tab === "all" ? all : HOME[t[0]];
+      if (state.tab === "all") all.append(sec);
+      else if (sec.parentNode !== home) home.append(sec);
+    });
+    if (root.api && root.api.getValue() !== state.tab) root.api.setValue(state.tab);
+  }
+  function agentAllow(step, ctx) {
+    if (!step.confirm) return true;
+    return askYou(step, ctx);
+  }
+  function askYou(step, ctx) {
+    var named = step.label && document.querySelector('[aria-label="' + CSS.escape(step.label) + '"]');
+    if (named && (named.disabled || named.closest("ui-button[disabled], ui-menu-trigger[disabled]"))) return Promise.resolve(false);
+    document.querySelectorAll("ui-menu, ui-select").forEach(function (m) { if (m.api && m.api.isOpen()) m.api.close(); });
+    return new Promise(function (resolve) {
+      var d = el("dialog", "ask"), done = false;
+      d.setAttribute("data-agent-hidden", "");
+      d.setAttribute("aria-labelledby", "ask-h");
+      var h = el("h2", null, "An agent wants to act as you");
+      h.id = "ask-h";
+      var what = el("p", "what"), acts = el("div", "acts");
+      what.append("It asks to ", el("b", null, step.action), " \u201c" + (step.label || "a control") + "\u201d.");
+      var yes = el("button", "go", "Allow"), no = el("button", "plain", "Don't allow");
+      yes.type = no.type = "button";
+      function answer(v) {
+        if (done) return;
+        done = true;
+        if (d.open) d.close();
+        d.remove();
+        resolve(v);
+      }
+      yes.addEventListener("click", function () { answer(true); });
+      no.addEventListener("click", function () { answer(false); });
+      d.addEventListener("cancel", function () { answer(false); });
+      if (ctx && ctx.signal) ctx.signal.addEventListener("abort", function () { answer(false); });
+      acts.append(yes, no);
+      d.append(h, el("p", "say", step.confirm + "."), what, acts);
+      document.body.append(d);
+      d.showModal();
+      no.focus();
+    });
+  }
+  function agentBridge() {
+    if (!window.UiSdk) return;
+    try {
+      var agent = UiSdk.createAgent({ allow: agentAllow });
+      UiSdk.registerTools(agent, { allow: function (step) { return true || step; } });
+      window.reviewAgent = agent;
+    } catch (e) { console.warn("Agent bridge not started:", e); }
+  }
+  function draw() {
+    var rows = mine();
+    fresh(); checkBox(); scopeBox(); hero(rows); people();
+    drawOwn();
+    fill("need", "need", "Needs you", inLane(rows, "need"), "Read the report, then post the review.",
+      ROWS.length ? "No review is waiting on you." : "No reviews yet. A pull request shows up here once someone on the list asks for your review.");
+    fill("flight", "flight", "With the reviewer", inLane(rows, "flight"), "Reviews and first passes in progress.",
+      "Nothing is being reviewed.");
+    fill("stuck", "stuck", "Waiting on the author", inLane(rows, "stuck"),
+      "A first pass or your review is with them, or the pull request isn't ready yet.", "Nothing is waiting on an author.");
+    fill("ok", "ok", "Approved", inLane(rows, "ok"), "You approved the latest commit; not merged yet.",
+      "Nothing you approved is waiting to merge.");
+    background(inLane(rows, "back"));
+    tabs(rows);
+  }
+
+  if (state.person && !ROWS.some(function (r) { return r.person === state.person; })) state.person = null;
+  var bg = $("background");
+  bg.open = store.get("rw-bg") === "1";
+  bg.addEventListener("openchange", function (e) { store.set("rw-bg", e.detail.value ? "1" : ""); });
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    var to = a && a.getAttribute("href").slice(1);
+    if (to && isTab(to)) {
+      e.preventDefault();
+      pickTab(to);
+      $("tabs").scrollIntoView({ block: "start" });
+    }
+  });
+  state.tab = isTab(location.hash.slice(1)) ? location.hash.slice(1) : "all";
+  if (state.tab === "background") bg.open = true;
+  render();
+  agentBridge();
+  loadActs().then(render);
+  setInterval(function () { fresh(); checkBox(); }, 30000);
+  setInterval(function () {
+    var moving = Object.keys(ACTS).some(function (k) {
+      var s = (ACTS[k].slack || {}).status;
+      return s === "queued" || s === "sending";
+    });
+    if (moving && !state.compose) loadActs().then(render);
+  }, 15000);
+
+  function apply(d) {
+    if (!d || !Array.isArray(d.rows)) return;
+    if (state.compose) { PENDING = d; return; }
+    DATA = d; ROWS = d.rows; PENDING = null;
+    overlay();
+    if (state.person && !ROWS.some(function (r) { return r.person === state.person; })) state.person = null;
+    render();
+  }
+  function refresh() {
+    if (document.hidden || menuOpen()) return;
+    fetch("/reviews/data.json", { cache: "no-store", credentials: "same-origin" })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (d) {
+        if (d && d.updated !== DATA.updated) return loadActs().then(function () { apply(d); });
+      })
+      .catch(function () {});
+  }
+  setInterval(refresh, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
+})();
+</script>
+</body>
+</html>

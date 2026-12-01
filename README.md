@@ -9,7 +9,7 @@ service on a machine that's always on.
 
 ![A Review Desk page: two reviews waiting on you with the reviewer's verdicts, and your own pull requests sorted by what they need, with a stack of three shown in merge order](screenshot.png)
 
-<sub>The working setup's page, with made-up people and repos.</sub>
+<sub>The working setup's page, with made-up people and repos. Click around in the [live demo](https://mikeallisonjs.github.io/review-desk/demo/), where the buttons work but nothing leaves the page, or flip through the [slides](https://mikeallisonjs.github.io/review-desk/slides/).</sub>
 
 ## What it does
 
@@ -55,6 +55,7 @@ from the version your build records, and offers what's new.
 | `skills/review-desk/RECIPE.md` | What to build: invariants, architecture, every behaviour and why it's that way, GitHub gotchas, build order and checks |
 | `skills/review-desk/CHANGELOG.md` | What changed, by version (a date) |
 | `skills/review-desk/templates/` | The reviewer's instructions and lockdown, and the prompts for the watcher, chat relay and fix dispatcher |
+| `demo/`, `slides/`, `index.html` | The GitHub Pages site: the page with made-up data, and a short deck |
 
 ## Where it comes from
 

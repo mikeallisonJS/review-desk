@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Desk</title>
+<meta name="description" content="A pull-request desk where agents prepare every review, fix and merge, and nothing goes out under your name until you say so.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+:root { --bg: #0b0f14; --surface: #161c24; --ink: #e8edf3; --ink-2: #aab5c2; --rule: #28313c; --need: #8fa9ff; --need-ink: #0b1330; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 56px 16px 72px; display: grid; gap: 28px; }
+h1 { font: 700 clamp(44px, 9vw, 88px)/.95 "Bricolage Grotesque", system-ui, sans-serif; color: var(--need); margin: 0; letter-spacing: -0.015em; }
+p { margin: 0; color: var(--ink-2); max-width: 46rem; }
+p.lede { font-size: clamp(20px, 3vw, 26px); color: var(--ink); line-height: 1.35; }
+.links { display: flex; flex-wrap: wrap; gap: 12px; }
+a.btn { font-weight: 600; text-decoration: none; padding: 14px 20px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink); background: var(--surface); }
+a.btn.go { background: var(--need); border-color: var(--need); color: var(--need-ink); }
+a.btn:focus-visible { outline: 2px solid var(--need); outline-offset: 3px; }
+code { font: 500 .95em "IBM Plex Mono", ui-monospace, monospace; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 14px; display: inline-block; overflow-wrap: anywhere; }
+img { width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 10px; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Review Desk</h1>
+  <p class="lede">A pull-request desk where agents prepare every review, fix and merge, and nothing goes out under your name until you say so.</p>
+  <div class="links">
+    <a class="btn go" href="demo/">Try the demo</a>
+    <a class="btn" href="slides/">Slides</a>
+    <a class="btn" href="https://github.com/mikeallisonJS/review-desk">The recipe on GitHub</a>
+  </div>
+  <a href="demo/" aria-label="Open the demo"><img src="screenshot.png" alt="The Review Desk page: reviews waiting on you with the reviewer's verdicts, and your own pull requests sorted by what they need" width="2560" height="2292"></a>
+  <p>It's a recipe your own coding agent builds from, not an app to install. The demo is the real page with made-up people and repos: its buttons work, and nothing leaves the page.</p>
+  <p><code>npx skills add mikeallisonJS/review-desk</code></p>
+</main>
+</body>
+</html>
