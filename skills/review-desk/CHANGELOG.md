@@ -4,6 +4,12 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-04
+
+- **Ask for a review, and assign yourself (B7a; 2).** Your PRs in repos you don't own get you as assignee when they
+  have none (once per PR), and rows GitHub won't merge yet with no review requested get *Ask … to review*: the
+  likeliest reviewer on the button, the rest of the allowlist in its menu. A new interview row names the likeliest.
+
 ## 2026-12-03
 
 - **Merge queues (B4; B8; gotchas).** Into a default branch with a merge queue, the merge button says *Add to merge

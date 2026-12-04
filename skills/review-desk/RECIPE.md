@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-12-03** (see `CHANGELOG.md`)
+Recipe version: **2026-12-04** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -71,6 +71,7 @@ Ask the owner these before building. The working setup's answer is in brackets.
 | Choice | Options |
 |---|---|
 | Where it runs | **Service**: an always-on machine runs a timer, a small HTTP server and scheduled agent tasks [this]. **In-harness**: the agent harness's scheduled tasks do the polling, and the page is a local file plus a localhost server started on demand. |
+| Likeliest reviewers | Whom *Ask … to review* (B7a) offers first on your own PRs [three teammates, then the rest of the allowlist]. |
 | Code host | GitHub [this]. The recipe uses GitHub's API throughout; another host needs its equivalents of each call in section 8. |
 | Which reviews | Requests from allowlisted people in chosen orgs [one org, a handful of people]. Allowlist entries list every login that counts as that person, so a person and their bot share one entry. |
 | Chat | Slack DMs from allowlisted people also ask for reviews, and a prepared reply goes back [Slack]. Or none. |
@@ -470,6 +471,19 @@ A **Review** button runs the reviewer on one of your own PRs, on request only. I
 readiness gate, since you asked, and the reviewer writes its prepared review as change requests for the agent. No
 first pass ever posts on your PRs. (*Why on request:* with dozens of open PRs, mostly bots' dependency bumps,
 reviewing all of them costs a run each.)
+
+### B7a. Ask for a review, and assign yourself
+
+Many org repos fail a check (Danger, a branch rule) until a PR has an assignee and a requested reviewer. For your
+PRs in repos you don't own:
+
+- **Assign yourself** when the render finds no assignee (`assignees(first: 1) { totalCount }` in B1's query;
+  `POST /repos/{o}/{r}/issues/{n}/assignees`). Try once per PR and log it, so unassigning yourself sticks.
+- **Ask *name* to review**: a split button on a row with no review requested (`reviewRequests` in B1's query) that
+  GitHub won't merge yet. The main press asks the likeliest reviewer; its menu lists the rest of the allowlist. The
+  interview asks for the likeliest few. The server accepts only allowlisted logins (`POST
+  .../pulls/{n}/requested_reviewers` with `reviewers[]`). Show who was asked on the row, and add "No reviewer
+  requested" to its reasons while nobody has been asked and nobody has reviewed.
 
 ### B8. Stacks and features
 
