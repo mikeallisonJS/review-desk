@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-12-01** (see `CHANGELOG.md`)
+Recipe version: **2026-12-03** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -412,6 +412,13 @@ are running, and since when, with the names on hover. Respect `prefers-reduced-m
   until `merged`, `enqueued` or `failed`. A 409 that carries a uuid means a merge is already running: poll it.
   *Why:* `gh pr merge` and the synchronous API refuse a PR in one of GitHub's stacks ("must be merged using the
   asynchronous merge REST API"). Merging a PR in a GitHub stack also merges the open PRs below it.
+- **Merge queues.** When the PR's base is the default branch and the repo has a merge queue there
+  (`repository { mergeQueue { configuration { mergeMethod } } }` is not null), the button says *Add to merge queue*,
+  its only method is the queue's, and the server calls GraphQL `enqueuePullRequest(pullRequestId, expectedHeadOid)`
+  instead. *Why:* `merge-async` accepts the request, then fails it with "Custom merge params are not supported when
+  merging via a merge queue". The queue merges it once its checks pass on top of what's ahead of it, and the repo's
+  setting decides whether the branch goes. Read `isInMergeQueue` with the PR: while it's true, the row waits ("In
+  the merge queue for main") with no merge button. A stack can't join the queue as one: send it to an agent (B8).
 - After a merge, delete the merged branches, except one another open PR uses as its base or head. GitHub retargets
   that PR.
 - **One merge at a time per repo.** Hold the other merge buttons in a repo for two minutes after a merge there,
@@ -484,7 +491,8 @@ Show each group as one card, named by the parent issue, collapsible to a one-lin
   upper PR there merges the ones below it, so once everything below it is ready, it gets *Squash and merge with
   #N, #M*.
 - **Merge the stack** (method asked; offered once every PR merges cleanly into its own base) hands the group to one
-  agent through the fix dispatcher. It merges bottom-up with the async merge API. Between merges it retargets the
+  agent through the fix dispatcher. It merges bottom-up with the async merge API, or, where the default branch has
+  a merge queue, adds each PR to the queue and waits for it to merge (B4). Between merges it retargets the
   next PR to the default branch, rebases it onto the new base (dropping commits that already landed), and waits for
   its checks. It stops and reports on anything that needs a decision. It never passes `--admin` or bypass flags,
   never force-pushes a branch outside the list, and never merges a PR outside the list.
@@ -568,6 +576,7 @@ If you want an agent in your browser to be able to use the page:
 - **`statusCheckRollup` keeps superseded runs.** Use the latest run per check.
 - **`mergeable` / `mergeStateStatus` are `UNKNOWN` on a cold read.** Cache per head (B1).
 - **Stacked PRs need `merge-async`** (B4). `gh pr merge` refuses them.
+- **`merge-async` fails on a branch with a merge queue**, after answering `pending`: enqueue instead (B4).
 - **Review bots' comments don't change `reviewDecision`.** Count unresolved threads yourself (B2).
 - **Nested connections multiply rate-limit cost.** Check `rateLimit(dryRun: true) { cost }` for every query you
   add, and fetch details for the few nodes that need them in a second query by id.

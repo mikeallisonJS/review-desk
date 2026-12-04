@@ -1801,21 +1801,24 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
     function fail(e) { c.busy = false; c.error = e.message; }
     if (c.kind === "merge") {
       var what = el("p", "what");
-      what.append("Merges ", el("b", null, o.repo + " #" + o.n), (o.with && o.with.length ? " (with " + o.with.map(function (n) { return "#" + n; }).join(", ") + " below it in its GitHub stack)" : ""),
+      if (o.queue) what.append("Adds ", el("b", null, o.repo + " #" + o.n), " to the merge queue for " + o.base + " on GitHub as you, at ", el("span", "sha", o.head),
+        ". The queue merges it with its own method once its checks pass, and the repo's settings decide whether the branch is deleted.");
+      else what.append("Merges ", el("b", null, o.repo + " #" + o.n), (o.with && o.with.length ? " (with " + o.with.map(function (n) { return "#" + n; }).join(", ") + " below it in its GitHub stack)" : ""),
         " on GitHub as you, at ", el("span", "sha", o.head),
         ". Refused if new commits landed or GitHub no longer allows it.");
       var pick = el("fieldset", "event");
       var label = function () {
-        go.btn.textContent = c.method ? METHOD_LABEL[c.method] : "Pick how to merge";
-        go.btn.setAttribute("aria-label", (c.method ? METHOD_LABEL[c.method] : "Merge") + " " + pr);
+        go.btn.textContent = o.queue ? "Add to merge queue" : c.method ? METHOD_LABEL[c.method] : "Pick how to merge";
+        go.btn.setAttribute("aria-label", (o.queue ? "Add to merge queue" : c.method ? METHOD_LABEL[c.method] : "Merge") + " " + pr);
+        if (o.queue) { go.setAttribute("data-agent-confirm", "Adds " + pr + " to the merge queue for " + o.base + " on GitHub as you"); return; }
         go.setAttribute("data-agent-confirm", "Merges " + pr + (o.with && o.with.length ? " and " + o.with.map(function (n) { return "#" + n; }).join(", ") : "") +
           " on GitHub as you" + (c.method ? ", " + METHOD_LABEL[c.method].toLowerCase() : "") + (c.del !== false ? ", deleting the branch" : ""));
       };
       pick.append(el("legend", null, "How to merge"), uiRadios("How to merge " + pr,
-        o.methods.map(function (m) { return [m, METHOD_LABEL[m], m === o.method ? "repo default" : null]; }), c.method,
+        o.methods.map(function (m) { return [m, METHOD_LABEL[m], o.queue ? "the merge queue's method" : m === o.method ? "repo default" : null]; }), c.method,
         function (m) { c.method = m; label(); setOff(go, !!lockOf(repoOf(o))); }, c.busy));
       var row = el("div", "opts-row");
-      row.append(uiCheckbox("Delete the branch after merging", c.del !== false, function (v) { c.del = v; label(); }, c.busy));
+      if (!o.queue) row.append(uiCheckbox("Delete the branch after merging", c.del !== false, function (v) { c.del = v; label(); }, c.busy));
       label();
       setOff(go, !c.method || c.busy || !!lockOf(repoOf(o)));
       press = function () {
@@ -2173,15 +2176,17 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
       var withs = o.with && o.with.length ? " with " + o.with.map(function (n) { return "#" + n; }).join(", ") : "";
       if (withs) main.append(el("p", "fixline", "In a GitHub stack: merging it merges " + o.with.map(function (n) { return "#" + n; }).join(", ") + " below it too, into " + (o.default || "the default branch") + "."));
       var mergeSay = function (m) {
+        if (o.queue) return "Adds " + pr + " to the merge queue for " + o.base + " on GitHub as you; the queue merges it (" + METHOD_LABEL[m].toLowerCase() + ") once its checks pass";
         return "Merges " + pr + (withs ? " and " + o.with.map(function (n) { return "#" + n; }).join(", ") + " below it" : "") +
           " on GitHub as you (" + METHOD_LABEL[m].toLowerCase() + "), deleting the branch";
       };
-      acts.append(splitButton(busy ? "Merging\u2026" : METHOD_LABEL[def] + withs, "go", function () { mergeNow(o, def); },
+      var defLabel = o.queue ? "Add to merge queue" : METHOD_LABEL[def];
+      acts.append(splitButton(busy ? (o.queue ? "Queueing\u2026" : "Merging\u2026") : defLabel + withs, "go", function () { mergeNow(o, def); },
         o.methods.filter(function (m) { return m !== def; }).map(function (m) {
           return { label: METHOD_LABEL[m] + withs, fn: function () { mergeNow(o, m); }, confirm: mergeSay(m) };
         }).concat([{ label: "More options\u2026", fn: function () { state.compose = { key: o.key, kind: "merge", method: def }; render(); } }]),
         "Other ways to merge " + pr, held || busy || ACTS_ERR || (cc && cc.key === o.key),
-        { name: METHOD_LABEL[def] + " " + pr + withs, confirm: mergeSay(def) }));
+        { name: defLabel + " " + pr + withs, confirm: mergeSay(def) }));
       if (busy) loading(acts.lastChild);
     }
     if (held) main.append(el("p", "fixline", "Merge waits for the one in progress in " + repoOf(o) + "."));

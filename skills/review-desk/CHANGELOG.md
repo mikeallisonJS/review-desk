@@ -4,6 +4,13 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-03
+
+- **Merge queues (B4; B8; gotchas).** Into a default branch with a merge queue, the merge button says *Add to merge
+  queue*, uses the queue's method, and enqueues the PR through GraphQL `enqueuePullRequest`, because `merge-async`
+  fails there ("Custom merge params are not supported when merging via a merge queue"). A PR already in the queue
+  waits with no merge button. A stack merge's agent is told to enqueue each PR and wait for it to merge.
+
 ## 2026-12-01
 
 - **The harness (3, The harness; 2; C1).** What Review Desk asks of an agent harness, as a table: each capability,
