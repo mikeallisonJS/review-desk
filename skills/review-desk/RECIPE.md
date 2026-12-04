@@ -417,7 +417,7 @@ are running, and since when, with the names on hover. Respect `prefers-reduced-m
   its only method is the queue's, and the server calls GraphQL `enqueuePullRequest(pullRequestId, expectedHeadOid)`
   instead. *Why:* `merge-async` accepts the request, then fails it with "Custom merge params are not supported when
   merging via a merge queue". The queue merges it once its checks pass on top of what's ahead of it, and the repo's
-  setting decides whether the branch goes. Read `isInMergeQueue` with the PR: while it's true, the row waits ("In
+  setting decides whether the branch goes. Read `isInMergeQueue` with the PR (GraphQL only: `gh pr view --json` has no such field): while it's true, the row waits ("In
   the merge queue for main") with no merge button. A stack can't join the queue as one: send it to an agent (B8).
 - After a merge, delete the merged branches, except one another open PR uses as its base or head. GitHub retargets
   that PR.

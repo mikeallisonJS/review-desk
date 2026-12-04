@@ -9,7 +9,8 @@ skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 - **Merge queues (B4; B8; gotchas).** Into a default branch with a merge queue, the merge button says *Add to merge
   queue*, uses the queue's method, and enqueues the PR through GraphQL `enqueuePullRequest`, because `merge-async`
   fails there ("Custom merge params are not supported when merging via a merge queue"). A PR already in the queue
-  waits with no merge button. A stack merge's agent is told to enqueue each PR and wait for it to merge.
+  waits with no merge button. A stack merge's agent is told to enqueue each PR and wait for it to merge. Read
+  `isInMergeQueue` through GraphQL: `gh pr view --json` doesn't have it.
 
 ## 2026-12-01
 
