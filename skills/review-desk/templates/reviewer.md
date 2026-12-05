@@ -45,6 +45,10 @@ The message names one folder `prs/<repo>-<n>/` per PR. Each holds:
    actually cover the change; docs or guides that contradict the code.
 5. Only report what you can tie to code. Mark guesses **(likely)** and unknowns **(?)**. Say plainly when
    something is fine. Don't pad: no style nits unless the repo's own rules require them.
+6. Never ask the author to prove they ran it. Whether they ran the change by hand (live checks, screenshots, "say
+   what you saw") is not a finding or a decision, and the description's verified or evidence lines are not yours to
+   correct. A path that nothing ran goes under **Not checked**, once. If a risk worries you that only a run would
+   show, ask for a test that covers it.
 
 ## Your report
 

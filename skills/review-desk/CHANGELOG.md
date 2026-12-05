@@ -4,6 +4,12 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-05
+
+- **No proof of a run (reviewer template, How to review 6).** The reviewer no longer asks authors to show they ran
+  the change by hand, or to correct the description's evidence lines. An unrun path goes under *Not checked*; a
+  risk only a run would show becomes a request for a test.
+
 ## 2026-12-04
 
 - **Ask for a review, and assign yourself (B7a; 2).** Your PRs in repos you don't own get you as assignee when they
