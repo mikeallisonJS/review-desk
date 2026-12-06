@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-12-05** (see `CHANGELOG.md`)
+Recipe version: **2026-12-06** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -88,7 +88,7 @@ Ask the owner these before building. The working setup's answer is in brackets.
 ## 3. Architecture
 
 ```
-            timer (1 min)                         scheduled agent task (30 min, or a "Check now" webhook)
+            timer (5 min)                         scheduled agent task (30 min, or a "Check now" webhook)
                  |                                              |
    script: harvest reports, own PRs, render        watcher agent (full access, mechanical):
    page + data.json, post due first passes            reads chat DMs -> inbox.json (verbatim, no shell)
@@ -316,7 +316,7 @@ If you answer none, it posts as it stands.
 
 *Why:* the closer the author gets the PR to ready before your attention, the better. A report qualifies when it has
 must-fix items (or should-fix items, on the PR's first round only), **no** *For you to decide* items, and a verdict
-other than *Do not merge*. Within a minute, the script posts its prepared review as a **COMMENT** review on the
+other than *Do not merge*. At the next render, the script posts its prepared review as a **COMMENT** review on the
 reviewed commit, from your account, under a line such as *"Automated first pass from <owner>'s review setup.
 <Owner> hasn't read this yet; they review once these points are addressed."* Then:
 
@@ -351,8 +351,8 @@ twice, so `poll` stands down within 5 minutes of another poll, and the server re
 
 ### B1. One query per render
 
-One GraphQL search, `is:pr is:open author:<you> archived:false`, `first: 100`, run every render (every minute in the
-working setup; about 9 rate-limit points). Fields:
+One GraphQL search, `is:pr is:open author:<you> archived:false`, `first: 100`, run every render (every 5 minutes in the
+working setup; about 12 rate-limit points). Fields:
 
 ```graphql
 id number title url isDraft mergeable mergeStateStatus reviewDecision headRefOid headRefName baseRefName
@@ -520,8 +520,13 @@ Show each group as one card, named by the parent issue, collapsible to a one-lin
 
 ### C1. Shape
 
-- A static `index.html` with its data inlined, plus `data.json`, rewritten every minute. An open page refetches
-  `data.json` every minute and re-renders in place, keeping open panels, focus and scroll.
+- A static `index.html` with its data inlined, plus `data.json`, rewritten every 5 minutes and at once after
+  any button. An open page refetches `data.json` every minute and re-renders in place, keeping open panels,
+  focus and scroll.
+- **Rate limit**: the renders share your GitHub account's 5,000 GraphQL points an hour with everything else
+  you run. Fetch the PRs you review again only when their `updatedAt` moves (one aliased query for all of
+  them costs a point), keep the last copy, and show it when GitHub refuses, so a spent budget never moves a
+  row back to *Needs you*.
 - **Tabs**: *All* (the default on each load), *Needs you*, *Yours*, *With the reviewer*, *Waiting on the author*,
   *Approved*, *Done*, each with its count. The counts in the top line open their tab, and `#section` links open
   on their tab.

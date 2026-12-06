@@ -4,6 +4,15 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-06
+
+- **Render every 5 minutes, fetch only what changed (B1; C1).** Rendering every minute spent about 40% of
+  the owner's GitHub rate limit; with other tools on the same account it ran out, and reviewed PRs fell back
+  into *Needs you* because the render could no longer read the owner's review. The timer now runs every 5
+  minutes (buttons still re-render at once), each reviewed PR is fetched again only when its `updatedAt`
+  moves or every 30 minutes, and the last copy stands in when GitHub refuses. The stale-page warning waits
+  12 minutes.
+
 ## 2026-12-05
 
 - **No proof of a run (reviewer template, How to review 6).** The reviewer no longer asks authors to show they ran
