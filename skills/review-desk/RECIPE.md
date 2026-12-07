@@ -349,10 +349,15 @@ twice, so `poll` stands down within 5 minutes of another poll, and the server re
 
 ## 5. Part B: your own pull requests
 
-### B1. One query per render
+### B1. One search per render
 
-One GraphQL search, `is:pr is:open author:<you> archived:false`, `first: 100`, run every render (every 5 minutes in the
-working setup; about 12 rate-limit points). Fields:
+One GraphQL search, `is:pr is:open author:<you> archived:false`, run every render (every 5 minutes in the
+working setup; about 15 rate-limit points for a hundred PRs). Page it, 25 to a request, following
+`pageInfo { hasNextPage endCursor }`: with these nested connections GitHub refuses `first: 100` ("Resource
+limits for this query exceeded") once you have about eighty open PRs, and `first: 50` draws 502s. If a GitHub
+App opens PRs in your repos for you (an agent running as `<app>[bot]`), add `author:app/<app>`: GitHub ORs
+repeated `author:` qualifiers, so one search still covers both. Count the bot as you wherever the desk checks
+authorship (its own-PR buttons, and whether a review thread has your reply). Fields:
 
 ```graphql
 id number title url isDraft mergeable mergeStateStatus reviewDecision headRefOid headRefName baseRefName

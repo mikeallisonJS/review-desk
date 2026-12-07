@@ -6,12 +6,19 @@ skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
 ## 2026-12-06
 
+- **Count a bot that works for you as you (B1).** When an agent opens PRs in the owner's repos as a GitHub App
+  (`<app>[bot]`), the search for `author:<you>` drops them. Add `author:app/<app>`, which GitHub ORs with the
+  first, and let the merge, update and send-changes buttons and the unanswered-thread check accept the bot as
+  the owner.
 - **Render every 5 minutes, fetch only what changed (B1; C1).** Rendering every minute spent about 40% of
   the owner's GitHub rate limit; with other tools on the same account it ran out, and reviewed PRs fell back
   into *Needs you* because the render could no longer read the owner's review. The timer now runs every 5
   minutes (buttons still re-render at once), each reviewed PR is fetched again only when its `updatedAt`
   moves or every 30 minutes, and the last copy stands in when GitHub refuses. The stale-page warning waits
   12 minutes.
+- **Page the search for your PRs (B1).** At about eighty open PRs GitHub refused the single `first: 100`
+  search ("Resource limits for this query exceeded"), and *Your pull requests* went empty. Ask for 25 at a
+  time and follow the cursor; three tries per page.
 
 ## 2026-12-05
 
