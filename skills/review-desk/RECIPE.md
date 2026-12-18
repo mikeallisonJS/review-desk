@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-12-06** (see `CHANGELOG.md`)
+Recipe version: **2026-12-18** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -457,8 +457,11 @@ reviewer looked at it, its prepared review. On confirm, the server queues the it
 dispatcher's webhook. The dispatcher sends the message **unchanged** to:
 
 1. the last thread that worked on this PR (or group), else
-2. the agent thread that opened the PR (search the harness's thread listings, on every machine it can reach, for a
-   thread whose PRs include it), else
+2. the agent thread that opened the PR, on every machine the harness reaches: first the harness's search for the PR
+   URL, then its unsettled threads, then the settled threads in that repo's project (a settled thread can still own
+   an open PR). Skip the search when the PR's branch says a bot or app opened it, since no thread did. Listing every
+   thread at once outgrew the harness's reply limit and the dispatcher looped on it; ask for pages, and halve the
+   page size when a listing comes back too large. Else
 3. a new thread in that repo's harness project, in a worktree on the PR's branch.
 
 The message tells the agent: work in a worktree, check out the PR, make the changes, run the repo's checks, push to
@@ -485,7 +488,8 @@ PRs in repos you don't own:
 - **Assign yourself** when the render finds no assignee (`assignees(first: 1) { totalCount }` in B1's query;
   `POST /repos/{o}/{r}/issues/{n}/assignees`). Try once per PR and log it, so unassigning yourself sticks.
 - **Ask *name* to review**: a split button on a row with no review requested (`reviewRequests` in B1's query) that
-  GitHub won't merge yet. The main press asks the likeliest reviewer; its menu lists the rest of the allowlist. The
+  GitHub won't merge yet and that nobody has approved (`reviewDecision`); an approved PR waiting on its checks needs
+  no second reviewer. The main press asks the likeliest reviewer; its menu lists the rest of the allowlist. The
   interview asks for the likeliest few. The server accepts only allowlisted logins (`POST
   .../pulls/{n}/requested_reviewers` with `reviewers[]`). Show who was asked on the row, and add "No reviewer
   requested" to its reasons while nobody has been asked and nobody has reviewed.
@@ -570,7 +574,9 @@ If you want an agent in your browser to be able to use the page:
   refused without asking.
 - Gotchas found in practice: close open menus before showing the dialog, because an open menu swallows the next
   outside click. Run a menu item's action after its menu has closed, because re-rendering an open menu leaves the
-  agent's press hanging.
+  agent's press hanging. The bridge's snapshot also lists summary entries for what it leaves out (controls past a
+  limit, controls inside closed sections); they have no name, so the check must skip them, not count them as
+  unnamed controls.
 - Ship a headless-browser check that loads the page with every API call mocked and verifies: every reachable
   control can be found by name, no two share a name, every outward control asks first, the agent can't see Allow,
   *Don't allow* stops a merge, Allow lets it through, a menu choice takes one Allow, tabs switch, and the console

@@ -67,13 +67,20 @@ each queued item to an agent thread that will do it.
 
 1. Run `<script> fixes claim`. It prints a JSON list of items with `id`, `pr`, `urls` (every PR in the item),
    `title`, `thread_id` and `environment_id` (the last thread for this PR or group, or null), `project_id` (the
-   repo's project, or null), `base_ref` and `message`. If the list is empty, finish with `No changes queued.`
+   repo's project, or null), `base_ref`, `opened_by` (the bot or app that opened every PR in the item, or null),
+   `projects` (the repo's project on each machine) and `message`. If the list is empty, finish with
+   `No changes queued.`
 2. For each item, find the thread:
    a. If `thread_id` is set: that thread.
-   b. Otherwise the thread that opened one of the PRs: list threads on every machine you can reach and look for a
-      top-level thread whose pull requests include any of `urls`. If several, take the one with the most of them,
-      then the most recently updated. Ignore reviewer threads (they can't push).
-   c. Found: send it `message` exactly. If it is archived, unarchive it and send again.
+   b. If `opened_by` is set, no thread opened these PRs: go to d.
+   c. Otherwise the thread that opened one of the PRs: a top-level thread, on any machine you can reach, whose pull
+      requests include any of `urls`. Look in this order and stop at the first match: the harness's search for each
+      URL (count title, branch or PR matches, not message text, and confirm the thread's PRs before sending); its
+      unsettled threads, page by page; then the settled threads in each of `projects`, at most a few hundred per
+      machine. If a listing comes back too large, ask again with half the page size; never repeat a call
+      unchanged. If several match, take the one with the most of `urls`, then the most recently updated. Ignore
+      reviewer threads (they can't push).
+   Found: send it `message` exactly. If it is archived, unarchive it and send again.
    d. Not found and `project_id` is set: launch a thread in that project, in a new worktree from `base_ref`, with
       `message` exactly, client request id `fix-<id>`, in full-access mode, with <a strong model>.
    e. Not found and no `project_id`: `<script> fixes failed <id> no thread opened this PR and its repo has no

@@ -4,6 +4,19 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-18
+
+- **Find the opening thread without listing everything (B6; fix dispatcher prompt).** Listing every thread on every
+  machine outgrew the harness's reply limit, and the dispatcher looped on the same call. It now asks the harness's
+  search for the PR URL first, then pages through unsettled threads, then the settled threads in the repo's project
+  on each machine, halving the page size when a listing is too large. `fixes claim` adds `opened_by` (a bot or app
+  that opened every PR, so there is no thread to find) and `projects` (the repo's project per machine).
+- **No *Ask … to review* on an approved PR (B7a).** A PR someone approved, still waiting on its checks, offered to ask
+  for another reviewer. Hide the button once `reviewDecision` is `APPROVED`.
+- **The page check skips summary entries (C3).** The agent bridge's snapshot lists unnamed summary entries for
+  controls it leaves out, including those in closed sections; the headless check counted them as unnamed controls
+  and failed.
+
 ## 2026-12-06
 
 - **Count a bot that works for you as you (B1).** When an agent opens PRs in the owner's repos as a GitHub App

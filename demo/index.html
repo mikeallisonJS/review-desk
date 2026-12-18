@@ -1896,8 +1896,8 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
     name.append(coll.trigger, el("span", "kind", (g.kind === "stack" ? "Stack" : "Feature") + " \u00b7 " + ms.length + " PRs"));
     var ciOn = ms.filter(function (o) { return o.running; });
     if (ciOn.length) {
-      var since = ciOn.map(function (o) { return o.running.since; }).filter(Boolean).sort()[0];
-      name.append(ciChip("CI running on " + ciOn.map(function (o) { return "#" + o.n; }).join(", "), since));
+      var ciStart = ciOn.map(function (o) { return o.running.since; }).filter(Boolean).sort()[0];
+      name.append(ciChip("CI running on " + ciOn.map(function (o) { return "#" + o.n; }).join(", "), ciStart));
     }
     var iu = g.issue && githubUrl(g.issue.url);
     if (iu) {
@@ -2233,7 +2233,7 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
       if (UPDATING_NOW[o.key]) loading(acts.lastChild);
     }
     var people = DATA.reviewers || [];
-    if (o.org && !o.can_merge && !(o.requested && o.requested.length) && people.length) {
+    if (o.org && !o.can_merge && !o.approved && !(o.requested && o.requested.length) && people.length) {
       var who = people[0], busyR = REQUESTING[o.key];
       var askSay = function (p) { return "Asks " + p.name + " (" + p.login + ") to review " + pr + " on GitHub as you"; };
       acts.append(splitButton(busyR ? "Asking\u2026" : "Ask " + who.name + " to review", "plain", function () { requestNow(o, who); },
