@@ -298,6 +298,7 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
 .own .group > ui-collapsible { display: grid; gap: 6px; min-width: 0; }
 .own .group h3 { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .own .group h3 > span { display: inline-flex; gap: 8px; align-items: center; }
+.own .group h3 > .hint { font-weight: 400; color: var(--ink-3); margin-left: 8px; }
 .own .lane-t { font: inherit; color: inherit; background: none; border: 0; padding: 4px 0; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
 .own .lane-t > span { display: inline-flex; gap: 8px; align-items: center; }
 .own .lane-t .c { font-variant-numeric: tabular-nums; color: var(--ink); }
@@ -2303,13 +2304,17 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
       var grp = el("div", "group"), into = grp;
       var h = el("h3"), label = el("span");
       label.append(el("span", "pip " + (OWN_PIP[g[0]] || "flight")), g[1] + " ", el("span", "c", n));
-      if (list.length + stacks.length > 6 && (g[0] === "progress" || g[0] === "wait")) {
+      if (g[0] === "progress" || (g[0] === "wait" && list.length + stacks.length > 6)) {
         var arrow = el("span", "arrow", "\u25BE");
         arrow.setAttribute("aria-hidden", "true");
         label.prepend(arrow);
         var coll = uiCollapsible(open || !!OWN_OPEN[g[0]], label, "Your pull requests: " + g[1], "lane-t",
-          function (v) { OWN_OPEN[g[0]] = v; });
+          function (v) {
+            OWN_OPEN[g[0]] = v;
+            if (g[0] === "progress") store.set("rw-progress", v ? "1" : "");
+          });
         h.append(coll.trigger);
+        if (g[0] === "progress") h.append(el("span", "hint", progressTally(stacks, list)));
         coll.append(h, coll.panel);
         grp.append(coll);
         into = coll.panel;
@@ -2327,7 +2332,19 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
       box.append(grp);
     });
   }
-  var OWN_OPEN = {};
+  var OWN_OPEN = { progress: store.get("rw-progress") === "1" };
+  function progressTally(stacks, list) {
+    var n = {};
+    function add(o, st) {
+      var k = st === "merging" || o.status === "merging" ? "merging" : st === "fixing" || o.status === "fixing" ? "sent for changes"
+        : o.status === "reviewing" ? "with the reviewer" : o.running ? "CI running" : "other";
+      n[k] = (n[k] || 0) + 1;
+    }
+    stacks.forEach(function (x) { x.members.forEach(function (o) { add(o, x.status); }); });
+    list.forEach(function (o) { add(o); });
+    return ["sent for changes", "merging", "with the reviewer", "CI running", "other"].filter(function (k) { return n[k]; })
+      .map(function (k) { return n[k] + " " + k; }).join(" \u00b7 ");
+  }
   var TABS = [["all", "All"], ["need", "Needs you"], ["own", "Yours"], ["flight", "With the reviewer"],
     ["stuck", "Waiting on the author"], ["ok", "Approved"], ["background", "Done"]];
   function isTab(id) { return TABS.some(function (t) { return t[0] === id; }); }

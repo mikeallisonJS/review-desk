@@ -4,6 +4,13 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-24
+
+- **Fold *In progress* to one line (B2).** Nothing in it needs the owner, and listed in full it pushed *Waiting* off
+  the screen. It now shows its count and a tally of what each PR is doing (sent for changes, merging, with the
+  reviewer, CI running); press it to open the list, and the page remembers the choice in the browser. *Waiting*
+  still folds only past six rows.
+
 ## 2026-12-18
 
 - **Find the opening thread without listing everything (B6; fix dispatcher prompt).** Listing every thread on every

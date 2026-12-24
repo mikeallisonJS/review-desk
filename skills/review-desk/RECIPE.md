@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-12-18** (see `CHANGELOG.md`)
+Recipe version: **2026-12-24** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -398,7 +398,10 @@ Send the header `Accept: application/vnd.github.merge-info-preview+json`.
     isOutdated comments(first: 30) { nodes { author { login } } } }`. *Why:* asking for every thread's comments
     inside the search costs about 50 points a run instead of 1.
 - **In progress:** changes were sent to an agent and nothing has been pushed since; the reviewer is on it; or CI is
-  running and nothing else is wrong.
+  running and nothing else is wrong. Fold it to one line by default: the count and a tally of what each PR is doing
+  (*3 sent for changes · 1 merging · 2 CI running*, stack members counted one by one); pressing it opens the list,
+  and whether it is open is remembered in the browser. *Why:* these rows need nothing from the owner, and listed in
+  full they push *Waiting* off the screen.
 - **Waiting:** draft, a review needed, a branch rule, or GitHub still deciding.
 
 ### B3. CI running must be obvious
