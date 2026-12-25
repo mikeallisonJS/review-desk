@@ -124,7 +124,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 .tabs button[aria-selected="true"] .c { color: var(--ink-2); }
 
 /* people: how much each person has open */
-.people h2, .lane > h2, .bg-t {
+.people h2, .lane > h2, .lane > ui-collapsible > h2, .bg-t {
   font: 600 12px/1.2 var(--font-body); text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-2); margin: 0;
 }
 .people { display: grid; gap: 10px; min-width: 0; align-content: start; }
@@ -160,9 +160,10 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
 /* lanes */
 .lane { display: grid; gap: 10px; min-width: 0; scroll-margin-top: 16px; }
-.lane > h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.lane > ui-collapsible { display: grid; gap: 10px; min-width: 0; }
+.lane > h2, .lane > ui-collapsible > h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .lane > h2 .c { font-variant-numeric: tabular-nums; color: var(--ink); }
-.lane > h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink-3); font-size: 13px; }
+.lane > h2 .hint, .lane > ui-collapsible > h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink-3); font-size: 13px; }
 .none { color: var(--ink-3); font-size: 14px; margin: 0; }
 
 /* ticket: a review that waits on you. The only filled blocks on the page. */
@@ -299,11 +300,11 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
 .own .group h3 { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .own .group h3 > span { display: inline-flex; gap: 8px; align-items: center; }
 .own .group h3 > .hint { font-weight: 400; color: var(--ink-3); margin-left: 8px; }
-.own .lane-t { font: inherit; color: inherit; background: none; border: 0; padding: 4px 0; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
-.own .lane-t > span { display: inline-flex; gap: 8px; align-items: center; }
-.own .lane-t .c { font-variant-numeric: tabular-nums; color: var(--ink); }
-.own .lane-t .arrow { display: inline-block; transition: transform .12s; }
-.own .lane-t[aria-expanded="false"] .arrow { transform: rotate(-90deg); }
+.lane-t { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 4px 0; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.lane-t > span { display: inline-flex; gap: 8px; align-items: center; }
+.lane-t .c { font-variant-numeric: tabular-nums; color: var(--ink); }
+.lane-t .arrow { display: inline-block; transition: transform .12s; }
+.lane-t[aria-expanded="false"] .arrow { transform: rotate(-90deg); }
 .own .reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; font-size: 14px; color: var(--ink-2); }
 .own .reasons li { overflow-wrap: anywhere; }
 .own .reasons.fix li::before { content: "\2715"; color: var(--alarm); font-size: 11px; margin-right: 6px; }
@@ -1623,10 +1624,24 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
     if (hint) h.append(el("span", "hint", hint));
     box.append(h);
   }
-  function fill(id, pip, name, rows, hint, empty) {
+  function foldHeading(box, pip, name, n, hint, open, onChange) {
+    var h = el("h2"), label = el("span"), arrow = el("span", "arrow", "\u25BE");
+    arrow.setAttribute("aria-hidden", "true");
+    label.append(arrow, el("span", "pip " + pip), name + " ", el("span", "c", n));
+    var coll = uiCollapsible(open, label, "Section: " + name, "lane-t", onChange);
+    h.append(coll.trigger, el("span", "hint", hint));
+    coll.append(h, coll.panel);
+    box.append(coll);
+    return coll.panel;
+  }
+  function fill(id, pip, name, rows, hint, empty, foldKey) {
     var box = $(id);
     box.textContent = "";
-    heading(box, pip, name, rows.length, rows.length ? hint : null);
+    if (foldKey && rows.length && state.tab !== id) {
+      var composing = state.compose && rows.some(function (r) { return r.key === state.compose.key; });
+      box = foldHeading(box, pip, name, rows.length, hint, composing || store.get(foldKey) !== "1",
+        function (v) { store.set(foldKey, v ? "" : "1"); });
+    } else heading(box, pip, name, rows.length, rows.length ? hint : null);
     if (!rows.length) { box.append(el("p", "none", empty)); return; }
     var list = el("div", id === "need" ? "tickets" : "rows");
     rows.forEach(function (r) { list.append(id === "need" ? ticket(r) : row(r)); });
@@ -2445,7 +2460,7 @@ dialog.ask .what { margin: 0; font-size: 14px; color: var(--ink-2); overflow-wra
     fill("flight", "flight", "With the reviewer", inLane(rows, "flight"), "Reviews and first passes in progress.",
       "Nothing is being reviewed.");
     fill("stuck", "stuck", "Waiting on the author", inLane(rows, "stuck"),
-      "A first pass or your review is with them, or the pull request isn't ready yet.", "Nothing is waiting on an author.");
+      "A first pass or your review is with them, or the pull request isn't ready yet.", "Nothing is waiting on an author.", "rw-stuck-shut");
     fill("ok", "ok", "Approved", inLane(rows, "ok"), "You approved the latest commit; not merged yet.",
       "Nothing you approved is waiting to merge.");
     background(inLane(rows, "back"));

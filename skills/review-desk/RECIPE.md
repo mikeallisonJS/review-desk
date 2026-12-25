@@ -283,7 +283,8 @@ Sort every tracked PR by whose move it is:
   decisions waiting there.
 - **With the reviewer:** *Queued*, *Reviewing*, *No report yet*.
 - **Waiting on the author:** the owner's latest review asked for changes or commented; *New commits* (moved since
-  the review, with no re-request or ping yet); *Not ready yet* (with the reason).
+  the review, with no re-request or ping yet); *Not ready yet* (with the reason). On the *All* tab its heading folds
+  it to one line, open by default and remembered in the browser.
 - **Approved:** the owner approved the latest head, not merged yet.
 - **Done:** nobody's move: marked handled, then merged or closed PRs for a week.
 

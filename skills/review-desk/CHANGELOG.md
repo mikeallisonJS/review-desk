@@ -10,6 +10,9 @@ skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
   the screen. It now shows its count and a tally of what each PR is doing (sent for changes, merging, with the
   reviewer, CI running); press it to open the list, and the page remembers the choice in the browser. *Waiting*
   still folds only past six rows.
+- **Let *Waiting on the author* fold (A7).** It is the author's move, and the list can run long above *Approved*. On
+  *All*, its heading folds it to one line with the count. It starts open, and the page remembers the choice in the
+  browser. Its own tab always shows the list, and it stays open while you are writing on one of its rows.
 
 ## 2026-12-18
 
