@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-12-24** (see `CHANGELOG.md`)
+Recipe version: **2026-12-27** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -243,7 +243,8 @@ Delete the checkout when the PR closes. They're big: a monorepo's can be 250 MB 
   points are fixed.
 - **A replacement PR goes to the earlier thread too:** one that shares a closing issue or a branch with a PR already
   reviewed, so it's reviewed against the earlier findings.
-- Hide review threads from the harness's sidebar (snooze or the equivalent): the page is where you look.
+- Hide review threads from the harness's sidebar (snooze or the equivalent): the page is where you look. The
+  watcher hides its own thread too after a run where nothing failed, and leaves it in view when something did.
   **Never archive them**, because an archived thread may refuse messages, and archiving a running one stops it.
 
 ### A5. The reviewer's contract

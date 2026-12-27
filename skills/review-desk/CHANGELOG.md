@@ -4,6 +4,13 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-27
+
+- **The watcher hides its own thread after a clean run (A4; watcher prompt step 6).** It runs every half hour, and
+  each run left a fresh report in the sidebar that said nothing new. A run where nothing failed now hides its own
+  thread; a run with a failure (a command, chat, an `error` line, a launch, send or hide) brings it back into view, so
+  the report you need to read is the one you see.
+
 ## 2026-12-24
 
 - **Fold *In progress* to one line (B2).** Nothing in it needs the owner, and listed in full it pushed *Waiting* off
