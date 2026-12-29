@@ -4,6 +4,15 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-28
+
+- **Releases (B9; C1).** Release PRs that a repo's tooling opens (Changesets, release-please, a changelog-fragment
+  workflow) are authored by a bot, so the search for your own PRs misses them. They get their own section and tab:
+  version, what ships, a two-step *Release*, and *Run checks* for the checks GitHub holds on a PR a workflow opened.
+- **Exclude repositories from the page (C1).** The filters could narrow to one repository but not leave one out. A
+  folded checklist under them now drops the ticked repositories from every list and count, remembered in the browser.
+  Reviews still run for them. The button that resets the other filters is now *Clear filters*, and keeps the exclusions.
+
 ## 2026-12-27
 
 - **The watcher hides its own thread after a clean run (A4; watcher prompt step 6).** It runs every half hour, and

@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-12-27** (see `CHANGELOG.md`)
+Recipe version: **2026-12-28** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -530,6 +530,24 @@ Show each group as one card, named by the parent issue, collapsible to a one-lin
 - **Send changes to the stack…** sends one set of notes for the whole group, worked bottom-up, restacking as it
   goes.
 
+### B9. Releases
+
+Release tooling keeps one PR open per repo that collects changes as they merge; merging it publishes. List those PRs in
+their own section, apart from B1's: they stay open for weeks by design, so never count them as needing the owner.
+
+- **Find them** with one search, `is:pr is:open author:app/github-actions repo:<a> repo:<b> …`, over the repos the owner
+  releases from. Keep the ones from the repo itself (`isCrossRepository` false) on a release tool's branch:
+  `changeset-release/*`, `release-please--*`, or whatever the owner's own workflow uses.
+- **Show** the version, how many changes, how long it has been collecting, and *What ships*: the newest section of
+  `CHANGELOG.md` at the PR's head, when the base doesn't have it yet. Read it again only when the head moves.
+- **Held checks.** GitHub creates but doesn't start the checks on a PR opened with a workflow's own token. They are check
+  suites with conclusion `ACTION_REQUIRED`, and don't appear in `statusCheckRollup`. The PR reads `UNSTABLE`, or
+  `BLOCKED` where a rule requires them. **Run checks** re-runs them (`POST /repos/{o}/{r}/actions/runs/{id}/rerun`). Only
+  on a press: the tool rebuilds the PR after every merge, and running checks each time wastes CI.
+- **Release** takes two presses, because it publishes. The first shows what ships; the second merges (B4), pinned to
+  that head. Allow `UNSTABLE` when no check failed or is running, and say on the row that the checks never ran. Refuse
+  while another merge is under way in the repo, since the PR is about to be rebuilt.
+
 ## 6. Part C: the page
 
 ### C1. Shape
@@ -541,14 +559,17 @@ Show each group as one card, named by the parent issue, collapsible to a one-lin
   you run. Fetch the PRs you review again only when their `updatedAt` moves (one aliased query for all of
   them costs a point), keep the last copy, and show it when GitHub refuses, so a spent budget never moves a
   row back to *Needs you*.
-- **Tabs**: *All* (the default on each load), *Needs you*, *Yours*, *With the reviewer*, *Waiting on the author*,
+- **Tabs**: *All* (the default on each load), *Needs you*, *Yours*, *Releases*, *With the reviewer*, *Waiting on the author*,
   *Approved*, *Done*, each with its count. The counts in the top line open their tab, and `#section` links open
   on their tab.
 - **Filters**: organization and repository (narrowing everything, including the top line), person, *Opened by*, and
   sort (most urgent, newest, oldest, last pushed, smallest, largest, by repo). *Opened by* splits PRs a coding agent
   opened from the rest, which matters once an agent opens most of your PRs. Agents that push under your account are
   known by their branch prefix (ask in the interview which agents open PRs and their prefixes); show the filter only
-  when one of them has a PR open. Remember them in `localStorage` (wrapped in
+  when one of them has a PR open. A folded checklist, *Exclude repositories*, leaves the ticked ones out of every list
+  and count, and shows how many are excluded while folded. It is a standing choice, so clearing the filters keeps it;
+  an excluded repo with nothing open stays listed so it can be unticked. It changes the page only, never what gets
+  reviewed. Remember them all in `localStorage` (wrapped in
   try/catch).
 - **Plain text only.** Every PR title, review text and name is set as text, never as HTML. Escape `<` in the inlined
   JSON.
@@ -598,7 +619,7 @@ If you want an agent in your browser to be able to use the page:
 - Handle one action at a time. Cap request bodies (64 KB). Return plain error messages the page can show, and never
   a stack trace.
 - Routes: `GET /api/actions` (the action log, folded per PR), `GET /api/prepared?key=` (a report's prepared texts),
-  and `POST /api/review | calls | merge | update | fix | group | ask | chat | check | release`.
+  and `POST /api/review | calls | merge | ship | checks | update | fix | group | ask | chat | check | release`.
 - Static assets the page needs (a UI bundle) are served from the repo with a content hash in the URL and an
   immutable cache header.
 - In-harness variant: run `serve` on demand on localhost with a random token in the URL fragment, which the page
