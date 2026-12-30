@@ -1,6 +1,6 @@
 # Review Desk: the recipe
 
-Recipe version: **2026-12-28** (see `CHANGELOG.md`)
+Recipe version: **2026-12-29** (see `CHANGELOG.md`)
 
 This is a recipe for your agent, not a product to install. Hand it this folder (the `review-desk` skill: this
 file, `SKILL.md`, `CHANGELOG.md` and `templates/`), and it builds a Review Desk shaped to how you work: which
@@ -359,7 +359,12 @@ working setup; about 15 rate-limit points for a hundred PRs). Page it, 25 to a r
 limits for this query exceeded") once you have about eighty open PRs, and `first: 50` draws 502s. If a GitHub
 App opens PRs in your repos for you (an agent running as `<app>[bot]`), add `author:app/<app>`: GitHub ORs
 repeated `author:` qualifiers, so one search still covers both. Count the bot as you wherever the desk checks
-authorship (its own-PR buttons, and whether a review thread has your reply). Fields:
+authorship (its own-PR buttons, and whether a review thread has your reply).
+
+A dependency bot such as Renovate opens PRs in your repos that only you will merge, so list those too. It runs in
+other people's repos as well, so give it a second search limited to yours (`author:app/renovate user:<you>`); adding
+it to the first would match every public repo it runs in. Its PRs are yours, but its comments are not: a review
+thread it answered still waits for you. Fields:
 
 ```graphql
 id number title url isDraft mergeable mergeStateStatus reviewDecision headRefOid headRefName baseRefName

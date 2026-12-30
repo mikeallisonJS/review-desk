@@ -4,6 +4,12 @@ What changed in the recipe, newest first. Each entry is dated, and that date is 
 build up to date, read the entries after the version it records, and take the ones you want (the `review-desk`
 skill walks through it). Section numbers refer to `RECIPE.md` as of that entry.
 
+## 2026-12-29
+
+- **List a dependency bot's PRs with your own (B1).** Renovate's PRs in your repos have no other owner, and the search
+  for your PRs missed them, so they sat unmerged. A second search, limited to your own repos, adds them to *Your pull
+  requests* with the same buttons, and *Opened by* can narrow to them by branch prefix (`renovate/`).
+
 ## 2026-12-28
 
 - **Releases (B9; C1).** Release PRs that a repo's tooling opens (Changesets, release-please, a changelog-fragment
